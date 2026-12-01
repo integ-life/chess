@@ -1,4 +1,5 @@
 const measurementId = 'G-KD083M4PHC';
+const GA_ROLLUP_ID = 'G-S3SWEL5RC8'; // shared integ.life all-sites rollup property
 const productionHost = 'chess.integ.life';
 const publicPaths = new Set(['/', '/engine-lab', '/course', '/course/foundation', '/course/mates', '/course/tactics', '/course/opening', '/course/middlegame', '/course/middlegame-plans', '/course/endgames', '/course/practice', '/play', '/explore', '/qipu-resources', '/changelog']);
 
@@ -21,12 +22,14 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   function gtag(..._args: unknown[]) { win.dataLayer!.push(arguments); }
   gtag('js', new Date());
   gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
-  gtag('config', measurementId, {
+  const config = {
     send_page_view: false,
     page_location: `https://${productionHost}${analyticsPath(win.location.hash)}`,
     page_referrer: '',
     page_title: 'Integ Chess',
-  });
+  };
+  gtag('config', measurementId, config);
+  gtag('config', GA_ROLLUP_ID, config);
   let previous = '';
   const track = () => {
     const path = analyticsPath(win.location.hash);
@@ -34,7 +37,7 @@ export function startAnalytics(win: AnalyticsWindow = window) {
     if (routeKey === previous) return;
     previous = routeKey;
     gtag('set', { page_location: `https://${productionHost}${path}`, page_referrer: '', page_title: 'Integ Chess' });
-    gtag('event', 'page_view', { send_to: measurementId, page_location: `https://${productionHost}${path}`, page_referrer: '', page_title: 'Integ Chess' });
+    gtag('event', 'page_view', { send_to: [measurementId, GA_ROLLUP_ID], page_location: `https://${productionHost}${path}`, page_referrer: '', page_title: 'Integ Chess' });
   };
   for (const method of ['pushState', 'replaceState'] as const) {
     const original = win.history[method];
