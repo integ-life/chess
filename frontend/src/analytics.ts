@@ -8,8 +8,47 @@ type AnalyticsWindow = Window & {
   integAnalyticsStarted?: boolean;
 };
 
-export function analyticsPath(hash: string) {
-  const path = (hash.replace(/^#/, '').split(/[?#]/, 1)[0] || '/').replace(/\/$/, '') || '/';
+// Custom events for the public pages. Only these names and small enum / integer
+// parameters are accepted: never a FEN, a move, a room code or a user id.
+const EVENT_PARAMS = {
+  play_start: { where: ['puzzle', 'board'] },
+  puzzle_solved: { n: [1, 5], tries: [1, 3], hint: [0, 1] },
+  done: { where: ['puzzle', 'board'], mode: ['bot', 'two', 'none'], res: ['win', 'loss', 'draw', 'set'] },
+  deep: { mode: ['bot', 'two'] },
+  signin_click: { from: ['hero', 'card', 'set_done', 'play_cta', 'game_end', 'deeplink'] },
+  portal_go: { to: ['play', 'home'], obj: ['hero', 'card', 'set_done', 'footer'] },
+} as const;
+export type AnalyticsEvent = keyof typeof EVENT_PARAMS;
+type EventParams = Record<string, string | number>;
+let sendEvent: ((name: AnalyticsEvent, params: EventParams) => void) | null = null;
+
+export function cleanEventParams(name: AnalyticsEvent, params: EventParams): EventParams | null {
+  const rules = EVENT_PARAMS[name] as Record<string, readonly (string | number)[]> | undefined;
+  if (!rules) return null;
+  const out: EventParams = {};
+  for (const [key, value] of Object.entries(params)) {
+    const rule = rules[key];
+    if (!rule) return null;
+    if (typeof rule[0] === 'number') {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < (rule[0] as number) || value > (rule[1] as number)) return null;
+    } else if (!rule.includes(value)) return null;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** Sends a custom event to the site and rollup properties; does nothing off the production host. */
+export function trackEvent(name: AnalyticsEvent, params: EventParams = {}) {
+  const clean = cleanEventParams(name, params);
+  if (!clean || !sendEvent) return;
+  sendEvent(name, clean);
+}
+
+export function analyticsPath(hash: string, pathname = '/') {
+  const route = hash.replace(/^#/, '').split(/[?#]/, 1)[0];
+  // The static guest page /play/ boots with an empty hash; report it as /play.
+  if (!route && /^\/play\/?$/.test(pathname)) return '/play';
+  const path = (route || '/').replace(/\/$/, '') || '/';
   if (/^\/(games|explore)\/[^/]+$/.test(path)) return `/${path.split('/')[1]}/:id`;
   return publicPaths.has(path) ? path : '/not-found';
 }
@@ -20,11 +59,12 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   win.dataLayer = win.dataLayer || [];
   // The Google tag consumes the standard gtag Arguments command format.
   function gtag(..._args: unknown[]) { win.dataLayer!.push(arguments); }
+  sendEvent = (name, params) => gtag('event', name, { ...params, send_to: [measurementId, GA_ROLLUP_ID] });
   gtag('js', new Date());
   gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
   const config = {
     send_page_view: false,
-    page_location: `https://${productionHost}${analyticsPath(win.location.hash)}`,
+    page_location: `https://${productionHost}${analyticsPath(win.location.hash, win.location.pathname)}`,
     page_referrer: '',
     page_title: 'Integ Chess',
   };
@@ -32,7 +72,7 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   gtag('config', GA_ROLLUP_ID, config);
   let previous = '';
   const track = () => {
-    const path = analyticsPath(win.location.hash);
+    const path = analyticsPath(win.location.hash, win.location.pathname);
     const routeKey = win.location.hash.split(/[?#]/).slice(1, 2)[0] || '/';
     if (routeKey === previous) return;
     previous = routeKey;

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { initSync, syncNow, useSyncStore } from './offline/syncQueue'
 import { loadCurrentUser, logout, useAuthStore } from './auth'
-import LoginPage from './pages/LoginPage'
+import GuestView from './landing/GuestView'
 import { latestChangelog } from './changelog'
 import { BOARD_THEMES, useBoardThemeStore } from './stores/boardThemeStore'
 import type { BoardTheme } from './stores/boardThemeStore'
@@ -49,7 +49,7 @@ export default function App() {
   const { t, locale } = useI18n()
   const theme = useBoardThemeStore((state) => state.theme)
   const { online, syncing } = useSyncStore()
-  const { ready, user } = useAuthStore()
+  const { ready, user, token } = useAuthStore()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showChangelogNotice, setShowChangelogNotice] = useState(false)
 
@@ -65,6 +65,12 @@ export default function App() {
   useEffect(() => {
     if (user) void syncNow()
   }, [user])
+
+  // The head script in index.html sets has-session before first paint when a token exists;
+  // once auth resolves, follow the real state (expired token, logout).
+  useEffect(() => {
+    if (ready) document.documentElement.classList.toggle('has-session', !!user)
+  }, [ready, user])
 
   useEffect(() => {
     if (!user) return
@@ -99,15 +105,17 @@ export default function App() {
     setShowChangelogNotice(false)
   }
 
-  if (!ready) {
+  if (!ready && token) {
     return <div className={`app-shell app-shell--${theme} min-h-screen`} />
   }
 
   if (!user) {
+    // Guests get the static public page (<main id="public"> in index.html / play/index.html);
+    // React adds only the family bar here and mounts the live boards into that page.
     return (
-      <div className={`app-shell app-shell--${theme} min-h-screen`}>
-        <FamilyBar product="chess" name="Chess" homeHref="#/" locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} />
-        <LoginPage />
+      <div className={`app-shell app-shell--${theme} app-shell--guest`}>
+        <FamilyBar product="chess" name="Chess" homeHref="/" locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} />
+        <GuestView />
       </div>
     )
   }

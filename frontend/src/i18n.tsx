@@ -43,6 +43,12 @@ const translations: Record<Exclude<Locale, 'zh-CN'>, Messages> = {
 }
 
 const storageKey = 'chess.locale'
+
+export function isPublicViewActive(): boolean {
+  if (typeof document === 'undefined') return false
+  const root = document.documentElement
+  return !!document.getElementById('public') && !root.classList.contains('has-session') && !root.classList.contains('no-public')
+}
 function detectLocale(): Locale {
   const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
   if (languages.some(({ code }) => code === saved)) return saved as Locale
@@ -66,6 +72,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }), [locale])
   useEffect(() => {
     document.documentElement.lang = locale
+    // The public guest pages (/ and /play/) own their title and description (see landing/GuestView).
+    if (isPublicViewActive()) return
     const localizedName = locale === 'zh-CN' ? zh.appName : translations[locale].appName
     document.title = locale === 'en' ? 'Chess — Integ.Life' : `Chess · ${localizedName} — Integ.Life`
   }, [locale])

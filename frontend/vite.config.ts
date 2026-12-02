@@ -24,6 +24,14 @@ export default defineConfig({
   },
   plugins: [
     {
+      // The public landing block (static English text for / ) lives in landing/home.html;
+      // scripts/prepare-gh-pages.mjs swaps in landing/play.html for /play/ and landing/notfound.html for 404.
+      name: 'inject-landing',
+      transformIndexHtml(html) {
+        return html.replace('<!--landing-->', readFileSync(new URL('./landing/home.html', import.meta.url), 'utf8').trim())
+      },
+    },
+    {
       name: 'emit-app-version',
       generateBundle() {
         this.emitFile({
@@ -78,7 +86,8 @@ export default defineConfig({
         skipWaiting: true,
         // 数据走 IndexedDB（本地优先），SW 只负责离线可用的 app shell；
         // /api/* 一律不缓存，离线时推演和批注继续使用本地库。
-        navigateFallbackDenylist: [/^\/api\//],
+        // /play/ is its own document (guest board + its own metadata); never answer it with index.html.
+        navigateFallbackDenylist: [/^\/api\//, /^\/play\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),

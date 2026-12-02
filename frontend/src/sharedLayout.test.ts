@@ -20,6 +20,15 @@ describe('shared family header', () => {
     expect(html).toContain('board-theme-picker__select')
     expect(html).not.toContain('class="il-appearance"')
   })
+  it('renders only the family bar for guests: the static public page owns the h1, text and sign-in card', () => {
+    auth.user = null
+    const html = renderShell()
+    expect(html).toContain('app-shell--guest')
+    expect(html).not.toContain('min-h-screen')
+    expect(html).not.toMatch(/<h1[\s>]/)
+    expect(html).not.toContain('<main')
+    expect(html).not.toContain('href="/course"')
+  })
   it('preserves course and play routes with the authenticated header', () => {
     auth.user = { id: 1, username: 'Shell test', createdAt: 0 }
     const html = renderShell()

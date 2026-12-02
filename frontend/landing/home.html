@@ -1,0 +1,62 @@
+<main id="public" class="pub" data-view="home">
+      <section class="pub-hero" aria-labelledby="pub-h1">
+        <h1 id="pub-h1" class="pub-title" data-i18n="h.h1">Chess puzzles: mate in one move</h1>
+        <p class="pub-lead" data-i18n="h.instruction">White to move. Tap a piece, then tap where it goes.</p>
+        <div class="pub-board" id="pub-board">
+          <img data-static src="/landing/puzzle-1.svg" width="480" height="480" alt="Puzzle 1. White: king g1, rook a1, pawns f2, g2, h2. Black: king g8, pawns f7, g7, h7. White to move." />
+          <noscript><p class="pub-noscript">This is puzzle 1. The answer is rook to a8. Turn on JavaScript to play it on the board.</p></noscript>
+        </div>
+        <div class="pub-status" id="pub-status">
+          <div class="pub-live" id="pub-live"><p class="pub-counter" data-static>Puzzle 1 of 5</p><p class="pub-feedback" data-static></p></div>
+          <div class="pub-actions">
+            <a class="pub-btn pub-btn--primary" href="/play/" data-portal="play" data-obj="hero" data-i18n="h.playLink">Play a full game</a>
+            <button class="pub-btn pub-btn--ghost pub-wide-only" type="button" data-signin="hero" data-i18n="c.signIn">Sign in</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="pub-section" aria-labelledby="pub-what">
+        <h2 id="pub-what" data-i18n="h.whatH">What you can do here</h2>
+        <div class="pub-cards">
+          <article class="pub-card">
+            <h3 data-i18n="h.card1H">Five mate-in-one puzzles</h3>
+            <p data-i18n="h.card1T">Short positions where one move ends the game. Each one teaches a pattern you will meet in real games: back rank, ladder, queen and bishop, Scholar's mate, smothered mate.</p>
+          </article>
+          <article class="pub-card">
+            <h3 data-i18n="h.card2H">A board you can use right now</h3>
+            <p data-i18n="h.card2T">Play a whole game against an easy bot, or pass the phone and play a friend on one screen. Nothing to install.</p>
+            <p><a class="pub-link" href="/play/" data-portal="play" data-obj="card" data-i18n="h.card2Link">Open the board</a></p>
+          </article>
+          <article class="pub-card">
+            <h3 data-i18n="h.card3H">More with a free account</h3>
+            <p data-i18n="h.card3T">Play Stockfish at ten levels, analyse any position, get matched with another player or open a room for a friend, and keep your games on every device.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="pub-section pub-signin" id="pub-signin" aria-labelledby="pub-signin-h">
+        <div class="pub-card">
+          <h2 id="pub-signin-h" data-i18n="c.signinH">Sign in</h2>
+          <p class="pub-signin-line" data-i18n="h.signinLine">Chess uses your Integ.Life account.</p>
+          <p class="pub-signin-deep" data-i18n="c.signinDeep">Sign in to open this page.</p>
+          <div id="pub-signin-error"></div>
+          <button class="pub-btn pub-btn--primary" type="button" data-signin="card" data-i18n="c.continueWith">Continue with Integ.Life</button>
+        </div>
+      </section>
+
+      <section class="pub-section" aria-labelledby="pub-faq">
+        <h2 id="pub-faq" data-i18n="c.faqH">Questions</h2>
+        <details class="pub-faq"><summary data-i18n="h.q1">Do I need an account?</summary><p data-i18n="h.a1">No. The puzzles and the board on the Play page work without one. An account is only needed for Stockfish, analysis, online games and saved games.</p></details>
+        <details class="pub-faq"><summary data-i18n="h.q2">Is it free?</summary><p data-i18n="h.a2">Yes. The puzzles and the board cost nothing.</p></details>
+        <details class="pub-faq"><summary data-i18n="h.q3">What is mate in one?</summary><p data-i18n="h.a3">A position where one move gives checkmate: the king is attacked and has no way to escape, block or capture. Finding these fast is the first tactical skill in chess.</p></details>
+        <details class="pub-faq"><summary data-i18n="h.q4">Can I play against the computer without signing in?</summary><p data-i18n="h.a4">Yes, against the easy bot on the Play page. It runs in your browser and plays at beginner level. The Stockfish opponent, with ten levels, needs an account because it runs on our server.</p></details>
+        <details class="pub-faq"><summary data-i18n="h.q5">Can two people play on one phone?</summary><p data-i18n="h.a5">Yes. Open the Play page, choose Two players, and take turns on the same screen.</p></details>
+        <details class="pub-faq"><summary data-i18n="h.q6">Does it work on a phone?</summary><p data-i18n="h.a6">Yes. Tap a piece, then tap a square. No dragging is needed.</p></details>
+      </section>
+
+      <footer class="pub-footer">
+        <a href="/play/" data-portal="play" data-obj="footer" data-i18n="h.footerPlay">Play</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://integ.life/">Integ.Life</a>
+      </footer>
+    </main>

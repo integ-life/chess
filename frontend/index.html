@@ -1,27 +1,47 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chess · 国际象棋 — Integ.Life</title>
-      <meta name="description" content="Learn and play chess with courses, Stockfish, analysis, online matches and synced games." />
-    <meta property="og:title" content="Chess · 国际象棋 — Integ.Life" />
-    <meta property="og:description" content="Learn and play chess with courses, Stockfish, analysis, online matches and synced games." />
+    <title>Mate in 1 Chess Puzzles, Free, No Sign-Up | Integ Chess</title>
+    <meta name="description" content="Solve five mate-in-one chess puzzles right on the page, then play a full game against an easy bot or with a friend on one screen. Free, no account, no download." />
+    <meta property="og:title" content="Mate in 1 Chess Puzzles, Free, No Sign-Up | Integ Chess" />
+    <meta property="og:description" content="Solve five mate-in-one chess puzzles right on the page, then play a full game against an easy bot or with a friend on one screen. Free, no account, no download." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://chess.integ.life/" />
     <meta property="og:image" content="https://chess.integ.life/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Chess · 国际象棋 — Integ.Life" />
+    <meta property="og:image:alt" content="Integ Chess" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Chess · 国际象棋 — Integ.Life" />
-    <meta name="twitter:description" content="Learn and play chess with courses, Stockfish, analysis, online matches and synced games." />
+    <meta name="twitter:title" content="Mate in 1 Chess Puzzles, Free, No Sign-Up | Integ Chess" />
+    <meta name="twitter:description" content="Solve five mate-in-one chess puzzles right on the page, then play a full game against an easy bot or with a friend on one screen. Free, no account, no download." />
     <meta name="twitter:image" content="https://chess.integ.life/og.png" />
     <link rel="canonical" href="https://chess.integ.life/" />
-</head>
+    <script>
+      // Before first paint: signed-in visitors never see the public block, /play/ sends them to the app,
+      // the saved board theme applies at once, and non-English visitors do not see English flash.
+      (function (d, l) {
+        try {
+          var h = d.documentElement, s = window.localStorage, t = s.getItem('chess.auth.token'), c = s.getItem('chess.board.theme'), p = s.getItem('chess.locale')
+          if (t && /^\/play\/?$/.test(l.pathname)) { l.replace('/#/play'); return }
+          if (t || l.hash.indexOf('#/?token=') === 0) h.classList.add('has-session')
+          if (/^#\/engine-lab/.test(l.hash)) h.classList.add('no-public')
+          c = /^(classic|rosewood|neon|starlight)$/.test(c) ? c : 'classic'
+          h.setAttribute('data-board-theme', c)
+          h.setAttribute('data-integ-theme', c === 'classic' ? 'light' : 'dark')
+          if (/^(zh|es|fr|de|id|ja|ko)/i.test(p || navigator.language || 'en')) {
+            h.classList.add('i18n-pending')
+            setTimeout(function () { h.classList.remove('i18n-pending') }, 1500)
+          }
+        } catch (e) {}
+      })(document, location)
+    </script>
+  </head>
   <body>
     <div id="root"></div>
+    <!--landing-->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

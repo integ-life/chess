@@ -1,0 +1,57 @@
+<main id="public" class="pub" data-view="play">
+      <section class="pub-hero" aria-labelledby="pub-h1">
+        <h1 id="pub-h1" class="pub-title" data-i18n="p.h1">Play chess right here</h1>
+        <div class="pub-lead pub-modes" id="pub-modes">
+          <div class="pub-chips" data-static>
+            <span class="pub-chip is-on" data-i18n="p.chipBot">Easy bot</span>
+            <span class="pub-chip" data-i18n="p.chipTwo">Two players</span>
+          </div>
+        </div>
+        <div class="pub-board" id="pub-board">
+          <img data-static src="/landing/start.svg" width="480" height="480" alt="The starting position of a chess game. White to move." />
+          <noscript><p class="pub-noscript">Turn on JavaScript to play on this board.</p></noscript>
+        </div>
+        <div class="pub-status" id="pub-status">
+          <div class="pub-live" id="pub-live">
+            <p class="pub-turn" data-static data-i18n="p.yourMove">Your move</p>
+            <div class="pub-controls" data-static aria-hidden="true">
+              <span class="pub-btn" data-i18n="p.newGame">New game</span>
+              <span class="pub-btn" data-i18n="p.undo">Undo</span>
+              <span class="pub-btn" data-i18n="p.flip">Flip</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pub-section" aria-labelledby="pub-how">
+        <h2 id="pub-how" data-i18n="p.howH">How it works</h2>
+        <ol class="pub-steps">
+          <li data-i18n="p.how1">Tap a piece to see where it can go, then tap a square.</li>
+          <li data-i18n="p.how2">Easy bot plays Black and answers in under a second. Flip the board and start a new game to play Black yourself.</li>
+          <li data-i18n="p.how3">Two players: take turns on the same screen. Pawns that reach the last row become queens.</li>
+        </ol>
+      </section>
+
+      <section class="pub-section pub-signin" id="pub-signin" aria-labelledby="pub-signin-h">
+        <div class="pub-card">
+          <h2 id="pub-signin-h" data-i18n="p.strongH">Want a stronger opponent?</h2>
+          <p class="pub-signin-line" data-i18n="p.strongLine">Sign in to play Stockfish at ten levels, analyse your games and play other people online.</p>
+          <div id="pub-signin-error"></div>
+          <button class="pub-btn pub-btn--primary" type="button" data-signin="play_cta" data-i18n="c.continueWith">Continue with Integ.Life</button>
+        </div>
+      </section>
+
+      <section class="pub-section" aria-labelledby="pub-faq">
+        <h2 id="pub-faq" data-i18n="c.faqH">Questions</h2>
+        <details class="pub-faq"><summary data-i18n="p.q1">Do I need an account to play?</summary><p data-i18n="p.a1">No. This board works without one.</p></details>
+        <details class="pub-faq"><summary data-i18n="p.q2">How strong is the easy bot?</summary><p data-i18n="p.a2">Beginner level. It takes free pieces and avoids simple blunders, and that is all. It runs in your browser, so it also works with a weak connection.</p></details>
+        <details class="pub-faq"><summary data-i18n="p.q3">Is my game saved?</summary><p data-i18n="p.a3">Not on this page. Reloading starts a new game. Sign in to save games and open them on another device.</p></details>
+        <details class="pub-faq"><summary data-i18n="p.q4">Which rules does the board know?</summary><p data-i18n="p.a4">All moves including castling, en passant and promotion, plus check, checkmate and stalemate. It does not call draws by repetition or by the fifty-move rule, and promotion is always to a queen.</p></details>
+      </section>
+
+      <footer class="pub-footer">
+        <a href="/" data-portal="home" data-obj="footer" data-i18n="p.footerHome">Mate-in-one puzzles</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://integ.life/">Integ.Life</a>
+      </footer>
+    </main>
