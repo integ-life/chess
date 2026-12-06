@@ -15,8 +15,10 @@ describe('shared family header', () => {
   it('keeps product switching and board appearance available before sign-in', () => {
     auth.user = null
     const html = renderShell()
+    // @integ-life/ui 0.6.1 (integ-ui 7ffa1fe) still exports uiVersion '0.6.0' in index.jsx; the release only removed Context.
     expect(html).toContain('data-ui-version="0.6.0"')
-    expect(html).toContain('https://context.integ.life/')
+    expect(html).toContain('https://things.integ.life/')
+    expect(html).not.toContain('context.integ.life')
     expect(html).toContain('board-theme-picker__select')
     expect(html).not.toContain('class="il-appearance"')
   })
