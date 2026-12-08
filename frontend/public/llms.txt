@@ -1,0 +1,26 @@
+# Integ Chess
+
+> Integ Chess (chess.integ.life) is a free chess site by Integ Life. The home page has five mate-in-one puzzles you can solve on the page, and the Play page has a board where you can play an easy bot or a friend on one screen. No account, no download. Signing in with an Integ.Life account adds Stockfish at ten levels, position analysis, online games and saved games.
+
+## Pages
+
+- [Mate-in-one puzzles](https://chess.integ.life/): five short positions where one move gives checkmate. Each teaches a pattern: back rank, ladder, queen and bishop, Scholar's mate, smothered mate. Tap a piece, then tap where it goes.
+- [Play](https://chess.integ.life/play/): a free board in the browser. Easy bot (beginner level, runs in your browser, plays Black) or two players taking turns on one screen. Knows castling, en passant, promotion (always to a queen), check, checkmate and stalemate; does not call draws by repetition or the fifty-move rule. Games on this page are not saved.
+
+## With an account
+
+- Play Stockfish at ten levels (runs on the server).
+- Analyse any position.
+- Get matched with another player or open a room for a friend.
+- Keep your games on every device.
+
+## Questions
+
+- Is it free? Yes. The puzzles and the board cost nothing.
+- Do I need an account? No for the puzzles and the Play board; yes for Stockfish, analysis, online games and saved games.
+- Does it work on a phone? Yes. Tap a piece, then tap a square; no dragging.
+
+## Related
+
+- [Integ Life](https://integ.life/): the family of sites this belongs to.
+- [Chinese Chess · 中国象棋](https://chinese-chess.integ.life/): Xiangqi courses, engines, analysis and online matches.
