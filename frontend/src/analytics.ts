@@ -44,6 +44,28 @@ export function trackEvent(name: AnalyticsEvent, params: EventParams = {}) {
   sendEvent(name, clean);
 }
 
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+
+/** Only the utm_* campaign params, in a fixed order; every other query param stays out of analytics. */
+export function utmQuery(search: string) {
+  const params = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const key of UTM_KEYS) if (params.has(key)) kept.set(key, params.get(key)!);
+  const query = kept.toString();
+  return query ? `?${query}` : '';
+}
+
+/** The referring site's origin (`https://www.google.com/`) when it is another host; '' for same-host or none. */
+export function externalReferrer(referrer: string, hostname: string) {
+  if (!referrer) return '';
+  try {
+    const url = new URL(referrer);
+    return url.hostname === hostname || url.origin === 'null' ? '' : `${url.origin}/`;
+  } catch {
+    return '';
+  }
+}
+
 export function analyticsPath(hash: string, pathname = '/') {
   const route = hash.replace(/^#/, '').split(/[?#]/, 1)[0];
   // The static guest page /play/ boots with an empty hash; report it as /play.
@@ -62,10 +84,12 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   sendEvent = (name, params) => gtag('event', name, { ...params, send_to: [measurementId, GA_ROLLUP_ID] });
   gtag('js', new Date());
   gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
+  const pageLocation = (path: string) => `https://${productionHost}${path}${utmQuery(win.location.search)}`;
+  let referrer = externalReferrer(win.document.referrer, win.location.hostname);
   const config = {
     send_page_view: false,
-    page_location: `https://${productionHost}${analyticsPath(win.location.hash, win.location.pathname)}`,
-    page_referrer: '',
+    page_location: pageLocation(analyticsPath(win.location.hash, win.location.pathname)),
+    page_referrer: referrer,
     page_title: 'Integ Chess',
   };
   gtag('config', measurementId, config);
@@ -76,8 +100,11 @@ export function startAnalytics(win: AnalyticsWindow = window) {
     const routeKey = win.location.hash.split(/[?#]/).slice(1, 2)[0] || '/';
     if (routeKey === previous) return;
     previous = routeKey;
-    gtag('set', { page_location: `https://${productionHost}${path}`, page_referrer: '', page_title: 'Integ Chess' });
-    gtag('event', 'page_view', { send_to: [measurementId, GA_ROLLUP_ID], page_location: `https://${productionHost}${path}`, page_referrer: '', page_title: 'Integ Chess' });
+    // Only the first page_view of a page load carries the external referrer.
+    const page = { page_location: pageLocation(path), page_referrer: referrer, page_title: 'Integ Chess' };
+    referrer = '';
+    gtag('set', page);
+    gtag('event', 'page_view', { send_to: [measurementId, GA_ROLLUP_ID], ...page });
   };
   for (const method of ['pushState', 'replaceState'] as const) {
     const original = win.history[method];
