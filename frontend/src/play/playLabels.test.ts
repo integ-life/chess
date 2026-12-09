@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { playMessages } from '../playI18n'
 import { languages } from '../i18n'
 import {
-  botLevelFromName, categoryLabel, defaultGameTitle, displayGameTitle, displayPlayerName, formatScore,
+  botLevelFromName, categoryLabel, defaultGameTitle, displayGameTitle, displayPlayerName,
   fullMoves, moveCountLabel, resultLabel, sideName,
 } from './playLabels'
 
@@ -83,18 +83,6 @@ describe('titles (audit P1-5)', () => {
   })
 })
 
-describe('engine score (audit P1-3)', () => {
-  it('names the mating side White / Black', () => {
-    expect(formatScore({ mate: 2 }, en)).toBe('White mates in 2')
-    expect(formatScore({ mate: -1 }, zh)).toBe('黑方 1 步杀')
-    expect(formatScore({ cp: 35 }, en)).toBe('+0.35')
-    expect(formatScore(null, en)).toBeNull()
-  })
-  it('the evaluation label is White’s view', () => {
-    expect(zh.evalLabel).toContain('白方')
-    expect(zh.evalLabel).not.toContain('红')
-  })
-})
 
 describe('history categories', () => {
   it('labels the stored Chinese values', () => {

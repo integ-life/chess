@@ -109,3 +109,36 @@ describe('offline bot (audit P1-13)', () => {
     }
   })
 })
+
+describe('takeBack (blunder warning undo)', () => {
+  it('cancels the pending engine reply and returns to before the player move', async () => {
+    let resolve!: (v: { bestMove: string; engine: { name: string; protocol: string } }) => void
+    engine.mockReturnValueOnce(new Promise((r) => { resolve = r }))
+    usePlayStore.getState().start({ mode: 'ai', aiLevel: 1, playerColor: 'r' })
+    usePlayStore.getState().playUser(moveFromICCS('e2e4'))
+    expect(usePlayStore.getState().thinking).toBe(true)
+    usePlayStore.getState().takeBack()
+    expect(usePlayStore.getState().moves).toHaveLength(0)
+    expect(usePlayStore.getState().thinking).toBe(false)
+    resolve({ bestMove: 'e7e5', engine: { name: 'test', protocol: 'uci' } })
+    await flush()
+    expect(usePlayStore.getState().moves).toHaveLength(0)
+  })
+
+  it('cancels the offline bot too', async () => {
+    usePlayStore.getState().start({ mode: 'ai', aiLevel: 1, playerColor: 'r', localBot: true })
+    usePlayStore.getState().playUser(moveFromICCS('e2e4'))
+    usePlayStore.getState().takeBack()
+    await new Promise((r) => setTimeout(r, 450))
+    expect(usePlayStore.getState().moves).toHaveLength(0)
+    expect(usePlayStore.getState().thinking).toBe(false)
+  })
+
+  it('undoes one half-move in a two-player game', async () => {
+    usePlayStore.getState().start({ mode: 'hotseat', aiLevel: 1, playerColor: 'r' })
+    await play('e2e4')
+    await play('e7e5')
+    usePlayStore.getState().takeBack()
+    expect(usePlayStore.getState().moves).toHaveLength(1)
+  })
+})

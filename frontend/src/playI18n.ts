@@ -57,7 +57,7 @@ export interface PageMessages {
   startHint: string; hideSetup: string
   waitingRoom: string; connecting: string; waitingMatch: string; roomCode: string; copyInvite: string
   inviteCopied: string; cancel: string; canceling: string; onlineError: string
-  engineLabel: string; evalLabel: string; mateIn: string; engineError: string
+  engineLabel: string; engineError: string
   branchSaving: string; branchError: string; branchNodeMissing: string
   autoSaved: string; resignConfirm: string; keepPlaying: string
   matchReadyTitle: string; matchReadyBody: string; opponent: string
@@ -79,7 +79,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: '点“开始”，或直接走第一步。', hideSetup: '收起',
     waitingRoom: '好友房已创建，等待好友加入…', connecting: '正在连接在线对局…', waitingMatch: '正在匹配真人，匹配不到会自动进入人机局…', roomCode: '房间码：{code}', copyInvite: '复制邀请链接',
     inviteCopied: '已复制邀请链接', cancel: '取消', canceling: '取消中…', onlineError: '在线对局错误：{error}',
-    engineLabel: '引擎：{name}', evalLabel: '引擎评估（白方视角）：{score}', mateIn: '{side} {n} 步杀', engineError: '引擎错误：{error}',
+    engineLabel: '引擎：{name}', engineError: '引擎错误：{error}',
     branchSaving: '新增走法会保存为推演分支', branchError: '分支保存失败：{error}', branchNodeMissing: '原推演节点不存在，无法保存新分支',
     autoSaved: '已自动保存', resignConfirm: '确定认输并结束这局吗？', keepPlaying: '继续下',
     matchReadyTitle: '国际象棋对局已匹配成功', matchReadyBody: '{opponent} 已就位，可以开始对战了。', opponent: '对手',
@@ -98,7 +98,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: 'Press Start, or just make the first move.', hideSetup: 'Hide',
     waitingRoom: 'Friend room created. Waiting for your friend to join…', connecting: 'Connecting to the online game…', waitingMatch: 'Looking for a human opponent. If nobody joins, a computer game starts…', roomCode: 'Room code: {code}', copyInvite: 'Copy invite link',
     inviteCopied: 'Invite link copied', cancel: 'Cancel', canceling: 'Cancelling…', onlineError: 'Online game error: {error}',
-    engineLabel: 'Engine: {name}', evalLabel: 'Evaluation (White’s view): {score}', mateIn: '{side} mates in {n}', engineError: 'Engine error: {error}',
+    engineLabel: 'Engine: {name}', engineError: 'Engine error: {error}',
     branchSaving: 'New moves are saved as a branch of the analysis', branchError: 'Could not save the branch: {error}', branchNodeMissing: 'The analysis position no longer exists, so the branch cannot be saved',
     autoSaved: 'Saved automatically', resignConfirm: 'Resign and end this game?', keepPlaying: 'Keep playing',
     matchReadyTitle: 'Chess game found', matchReadyBody: '{opponent} is ready. Your game can start.', opponent: 'Opponent',
@@ -117,7 +117,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: 'Pulsa Comenzar o haz directamente la primera jugada.', hideSetup: 'Ocultar',
     waitingRoom: 'Sala creada. Esperando a que entre tu amigo…', connecting: 'Conectando con la partida en línea…', waitingMatch: 'Buscando un rival humano. Si no aparece nadie, empieza una partida contra el ordenador…', roomCode: 'Código de sala: {code}', copyInvite: 'Copiar enlace de invitación',
     inviteCopied: 'Enlace copiado', cancel: 'Cancelar', canceling: 'Cancelando…', onlineError: 'Error de la partida en línea: {error}',
-    engineLabel: 'Motor: {name}', evalLabel: 'Evaluación (desde las blancas): {score}', mateIn: '{side} dan mate en {n}', engineError: 'Error del motor: {error}',
+    engineLabel: 'Motor: {name}', engineError: 'Error del motor: {error}',
     branchSaving: 'Las jugadas nuevas se guardan como una rama del análisis', branchError: 'No se pudo guardar la rama: {error}', branchNodeMissing: 'La posición del análisis ya no existe; no se puede guardar la rama',
     autoSaved: 'Guardada automáticamente', resignConfirm: '¿Abandonar y terminar esta partida?', keepPlaying: 'Seguir jugando',
     matchReadyTitle: 'Partida de ajedrez encontrada', matchReadyBody: '{opponent} está listo. Ya puedes jugar.', opponent: 'Rival',
@@ -136,7 +136,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: 'Appuyez sur Commencer, ou jouez directement le premier coup.', hideSetup: 'Masquer',
     waitingRoom: 'Salle créée. En attente de votre ami…', connecting: 'Connexion à la partie en ligne…', waitingMatch: 'Recherche d’un adversaire humain. Sinon, une partie contre l’ordinateur commence…', roomCode: 'Code de la salle : {code}', copyInvite: 'Copier le lien d’invitation',
     inviteCopied: 'Lien d’invitation copié', cancel: 'Annuler', canceling: 'Annulation…', onlineError: 'Erreur de la partie en ligne : {error}',
-    engineLabel: 'Moteur : {name}', evalLabel: 'Évaluation (côté Blancs) : {score}', mateIn: 'Les {side} matent en {n}', engineError: 'Erreur du moteur : {error}',
+    engineLabel: 'Moteur : {name}', engineError: 'Erreur du moteur : {error}',
     branchSaving: 'Les nouveaux coups sont enregistrés comme une branche de l’analyse', branchError: 'Impossible d’enregistrer la branche : {error}', branchNodeMissing: 'La position de l’analyse n’existe plus : impossible d’enregistrer la branche',
     autoSaved: 'Enregistrée automatiquement', resignConfirm: 'Abandonner et terminer cette partie ?', keepPlaying: 'Continuer',
     matchReadyTitle: 'Partie d’échecs trouvée', matchReadyBody: '{opponent} est prêt. La partie peut commencer.', opponent: 'Adversaire',
@@ -155,7 +155,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: 'Tippe auf Starten oder mach einfach den ersten Zug.', hideSetup: 'Ausblenden',
     waitingRoom: 'Raum erstellt. Warte auf deinen Freund…', connecting: 'Verbinde mit der Online-Partie…', waitingMatch: 'Suche einen menschlichen Gegner. Findet sich keiner, startet eine Computerpartie…', roomCode: 'Raumcode: {code}', copyInvite: 'Einladungslink kopieren',
     inviteCopied: 'Einladungslink kopiert', cancel: 'Abbrechen', canceling: 'Breche ab…', onlineError: 'Fehler in der Online-Partie: {error}',
-    engineLabel: 'Engine: {name}', evalLabel: 'Bewertung (aus Sicht von Weiß): {score}', mateIn: '{side} setzt matt in {n}', engineError: 'Engine-Fehler: {error}',
+    engineLabel: 'Engine: {name}', engineError: 'Engine-Fehler: {error}',
     branchSaving: 'Neue Züge werden als Variante der Analyse gespeichert', branchError: 'Variante konnte nicht gespeichert werden: {error}', branchNodeMissing: 'Die Stellung der Analyse gibt es nicht mehr, die Variante kann nicht gespeichert werden',
     autoSaved: 'Automatisch gespeichert', resignConfirm: 'Aufgeben und diese Partie beenden?', keepPlaying: 'Weiterspielen',
     matchReadyTitle: 'Schachpartie gefunden', matchReadyBody: '{opponent} ist bereit. Die Partie kann beginnen.', opponent: 'Gegner',
@@ -174,7 +174,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: 'Tekan Mulai, atau langsung jalankan langkah pertama.', hideSetup: 'Sembunyikan',
     waitingRoom: 'Ruang teman dibuat. Menunggu teman Anda bergabung…', connecting: 'Menghubungkan ke partai online…', waitingMatch: 'Mencari lawan manusia. Jika tidak ada, partai melawan komputer dimulai…', roomCode: 'Kode ruang: {code}', copyInvite: 'Salin tautan undangan',
     inviteCopied: 'Tautan undangan disalin', cancel: 'Batal', canceling: 'Membatalkan…', onlineError: 'Kesalahan partai online: {error}',
-    engineLabel: 'Mesin: {name}', evalLabel: 'Evaluasi (sisi Putih): {score}', mateIn: '{side} mat dalam {n}', engineError: 'Kesalahan mesin: {error}',
+    engineLabel: 'Mesin: {name}', engineError: 'Kesalahan mesin: {error}',
     branchSaving: 'Langkah baru disimpan sebagai cabang analisis', branchError: 'Gagal menyimpan cabang: {error}', branchNodeMissing: 'Posisi analisis sudah tidak ada, jadi cabang tidak dapat disimpan',
     autoSaved: 'Tersimpan otomatis', resignConfirm: 'Menyerah dan akhiri partai ini?', keepPlaying: 'Lanjut bermain',
     matchReadyTitle: 'Partai catur ditemukan', matchReadyBody: '{opponent} sudah siap. Partai bisa dimulai.', opponent: 'Lawan',
@@ -193,7 +193,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: '「開始」を押すか、そのまま最初の手を指してください。', hideSetup: '閉じる',
     waitingRoom: 'ルームを作成しました。友達の参加を待っています…', connecting: 'オンライン対局に接続中…', waitingMatch: '対人相手を探しています。見つからない場合はコンピューター対戦が始まります…', roomCode: 'ルームコード：{code}', copyInvite: '招待リンクをコピー',
     inviteCopied: '招待リンクをコピーしました', cancel: 'キャンセル', canceling: 'キャンセル中…', onlineError: 'オンライン対局のエラー：{error}',
-    engineLabel: 'エンジン：{name}', evalLabel: '評価値（白から見て）：{score}', mateIn: '{side}が{n}手でメイト', engineError: 'エンジンのエラー：{error}',
+    engineLabel: 'エンジン：{name}', engineError: 'エンジンのエラー：{error}',
     branchSaving: '新しい手は検討の分岐として保存されます', branchError: '分岐を保存できませんでした：{error}', branchNodeMissing: '検討の局面が見つからないため、分岐を保存できません',
     autoSaved: '自動保存済み', resignConfirm: '投了してこの対局を終えますか？', keepPlaying: '対局を続ける',
     matchReadyTitle: 'チェスの対局が成立しました', matchReadyBody: '{opponent}の準備ができました。対局を始められます。', opponent: '相手',
@@ -212,7 +212,7 @@ const pageMessages: Record<Locale, PageMessages> = {
     startHint: '시작을 누르거나 바로 첫 수를 두세요.', hideSetup: '접기',
     waitingRoom: '친구 방을 만들었어요. 친구가 들어오기를 기다리는 중…', connecting: '온라인 대국에 연결하는 중…', waitingMatch: '사람 상대를 찾는 중이에요. 없으면 컴퓨터 대국이 시작돼요…', roomCode: '방 코드: {code}', copyInvite: '초대 링크 복사',
     inviteCopied: '초대 링크를 복사했어요', cancel: '취소', canceling: '취소하는 중…', onlineError: '온라인 대국 오류: {error}',
-    engineLabel: '엔진: {name}', evalLabel: '평가 (백 기준): {score}', mateIn: '{side} {n}수 메이트', engineError: '엔진 오류: {error}',
+    engineLabel: '엔진: {name}', engineError: '엔진 오류: {error}',
     branchSaving: '새 수는 분석의 변화로 저장돼요', branchError: '변화를 저장하지 못했어요: {error}', branchNodeMissing: '분석 국면이 없어져서 변화를 저장할 수 없어요',
     autoSaved: '자동 저장됨', resignConfirm: '기권하고 이 대국을 끝낼까요?', keepPlaying: '계속 두기',
     matchReadyTitle: '체스 대국이 잡혔어요', matchReadyBody: '{opponent} 준비 완료. 대국을 시작할 수 있어요.', opponent: '상대',

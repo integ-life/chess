@@ -91,19 +91,6 @@ export function displayGameTitle(title: string | undefined, createdAt: number, l
   return m[1] === '推演续战' ? fillMessage(text.titleContinued, { date }) : fillMessage(text.titleGame, { date })
 }
 
-/** Engine score from White's side: "+0.35" or "White mates in 3". */
-export function formatScore(score: { cp?: number; mate?: number } | null, text: PlayText): string | null {
-  if (!score) return null
-  if (score.mate !== undefined && score.mate !== 0) {
-    return score.mate > 0
-      ? fillMessage(text.mateIn, { side: text.white, n: score.mate })
-      : fillMessage(text.mateIn, { side: text.black, n: -score.mate })
-  }
-  if (score.cp === undefined) return null
-  const v = score.cp / 100
-  return `${v > 0 ? '+' : ''}${v.toFixed(2)}`
-}
-
 /** Public-list category values are stored server-side in Chinese; these are their labels. */
 export const HISTORY_CATEGORIES = [
   ['开局', 'catOpening'],

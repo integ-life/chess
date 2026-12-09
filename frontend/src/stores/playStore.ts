@@ -84,6 +84,8 @@ interface PlayState {
   undo: () => void
   /** Continue a game vs the computer that was interrupted (reload, closed tab): play/activeGame.ts. */
   resume: (game: ResumableGame) => void
+  /** Undo from the blunder warning: works while the computer is still thinking (its reply is dropped). */
+  takeBack: () => void
   /** Save (or rename / share) this game's single library record. Returns its id. */
   saveDraft: (opts: { title: string; isPublic: boolean }) => Promise<string | null>
 }
@@ -143,6 +145,9 @@ function reportEnd(gameId: number, config: PlayConfig, positions: readonly Posit
 }
 
 export const usePlayStore = create<PlayState>((set, get) => {
+  // +1 for every computer move request, and again when takeBack cancels one: stale replies are dropped
+  let aiRequest = 0
+
   function current(): Position {
     const { positions } = get()
     return positions[positions.length - 1]
@@ -199,9 +204,9 @@ export const usePlayStore = create<PlayState>((set, get) => {
     reportEnd(gameId, get().config, get().positions, get().moves.length)
   }
 
-  async function localBotTurn(gameId: number) {
+  async function localBotTurn(gameId: number, request: number) {
     await new Promise((r) => setTimeout(r, LOCAL_BOT_DELAY_MS))
-    if (get().gameId !== gameId || !aiTurn()) return
+    if (get().gameId !== gameId || request !== aiRequest || !aiTurn()) return
     const m = botMove(current())
     if (!m) {
       set({ thinking: false })
@@ -213,20 +218,21 @@ export const usePlayStore = create<PlayState>((set, get) => {
   async function maybeRequestAI() {
     if (!aiTurn() || lineStatus(get().positions) !== 'ongoing') return
     const { gameId, config } = get()
+    const request = ++aiRequest
     set({ thinking: true, engineError: null })
-    if (config.localBot) return localBotTurn(gameId)
+    if (config.localBot) return localBotTurn(gameId, request)
     try {
       const res = await requestEngineMove(toFEN(current()), config.aiLevel)
-      if (get().gameId !== gameId) return // a new game started: drop the reply
+      if (get().gameId !== gameId || request !== aiRequest) return // new game or taken back: drop the reply
       const m = moveFromICCS(res.bestMove)
       if (!isLegal(current(), m)) throw new Error(`illegal engine move ${res.bestMove}`)
       applyBotMove(gameId, m, { cp: res.scoreCp, mate: res.scoreMate, engine: res.engine })
     } catch (err) {
-      if (get().gameId !== gameId) return
+      if (get().gameId !== gameId || request !== aiRequest) return
       if (offlineNow()) {
         // the connection dropped mid-game: the offline bot finishes it
         set((s) => ({ config: { ...s.config, localBot: true } }))
-        return localBotTurn(gameId)
+        return localBotTurn(gameId, request)
       }
       set({ thinking: false, engineError: err instanceof Error ? err.message : String(err) })
     }
@@ -264,6 +270,14 @@ export const usePlayStore = create<PlayState>((set, get) => {
       reportStart(get().gameId, config, moves.length)
       reportEnd(get().gameId, config, get().positions, nextMoves.length)
       void maybeRequestAI()
+    },
+    takeBack: () => {
+      if (get().moves.length === 0) return
+      if (get().thinking) {
+        aiRequest++ // drop the reply the computer is working on
+        set({ thinking: false })
+      }
+      get().undo()
     },
     undo: () => {
       const { thinking, config, moves, positions } = get()

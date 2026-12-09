@@ -24,6 +24,7 @@ import { moveFromICCS, moveToICCS } from '../chess/notation'
 import MoveList from '../components/MoveList'
 import GameStage from '../components/GameStage'
 import { useGameSounds } from '../audio'
+import BlunderWarning, { BlunderWarningSetting } from '../components/BlunderWarning'
 import { useGameEndView } from '../play/useGameEndView'
 import OpeningChip from '../components/OpeningChip'
 import { bookAlternatives, openingChipState } from '../opening/chipState'
@@ -42,7 +43,7 @@ import type { Move } from '../chess/types'
 import { useI18n } from '../i18n'
 import { fillMessage, playMessages, type PlayText } from '../playI18n'
 import {
-  HISTORY_CATEGORIES, categoryLabel, defaultGameTitle, displayGameTitle, displayPlayerName, formatScore,
+  HISTORY_CATEGORIES, categoryLabel, defaultGameTitle, displayGameTitle, displayPlayerName,
   moveCountLabel, resultLabel, sideName,
 } from '../play/playLabels'
 import SaveGameSheet from '../play/SaveGameSheet'
@@ -191,7 +192,7 @@ export default function PlayPage() {
   const { locale } = useI18n()
   const text = playMessages[locale]
   const {
-    positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, saveDraft,
+    positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, takeBack, saveDraft,
     draftGameId, draftTitle, draftPublic, draftPersisted, gameId: localGameId,
   } = usePlayStore()
   const [draft, setDraft] = useState<PlayConfig>(config)
@@ -609,7 +610,6 @@ export default function PlayPage() {
   const gameOver = onlineGameOver || status !== 'ongoing'
   const onlineSavedGameId = onlineMatch && user ? `${onlineMatch.id}-${user.id}` : null
   // the engine lines belong to the local game against the computer, not to an online match
-  const scoreText = onlineMatch ? null : formatScore(lastScore, text)
   const engineText = !onlineMatch && lastScore?.engine
     ? `${lastScore.engine.name} / ${lastScore.engine.protocol.toUpperCase()}`
     : null
@@ -717,6 +717,7 @@ export default function PlayPage() {
           </div>
         </>
       )}
+      <BlunderWarningSetting />
       <button
         className="rounded-md bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800"
         onClick={() => startLocalGame()}
@@ -1004,7 +1005,6 @@ export default function PlayPage() {
       )}
       {onlineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.onlineError, { error: onlineError })}</p>}
       {engineText && <p className="mt-1 text-xs text-gray-500">{fillMessage(text.engineLabel, { name: engineText })}</p>}
-      {scoreText && <p className="mt-1 text-xs text-gray-500">{fillMessage(text.evalLabel, { score: scoreText })}</p>}
       {engineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.engineError, { error: engineError })}</p>}
       {saveBranch && !branchError && <p className="mt-1 text-xs text-gray-500">{text.branchSaving}</p>}
       {branchError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.branchError, { error: branchError })}</p>}
@@ -1162,6 +1162,7 @@ export default function PlayPage() {
               },
             }}
           />
+          <BlunderWarning active={!onlineMatch && !preview} gameKey={`local-${localGameId}`} positions={positions} moves={moves} humans={config.mode === 'ai' ? [config.playerColor] : ['r', 'b']} onUndo={takeBack} />
         </div>
 
         <div className="flex w-full flex-col gap-4 lg:w-72">
