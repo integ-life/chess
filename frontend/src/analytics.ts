@@ -17,7 +17,7 @@ const EVENT_PARAMS = {
   puzzle_solved: { n: [1, 5], tries: [1, 3], hint: [0, 1] },
   done: { where: ['puzzle', 'board'], mode: ['bot', 'two', 'none'], res: ['win', 'loss', 'draw', 'set'] },
   deep: { mode: ['bot', 'two'] },
-  signin_click: { from: ['hero', 'card', 'set_done', 'play_cta', 'game_end', 'deeplink'] },
+  signin_click: { from: ['hero', 'card', 'set_done', 'play_cta', 'game_end', 'deeplink', 'mate_card'] },
   portal_go: { to: ['play', 'home'], obj: ['hero', 'card', 'set_done', 'footer'] },
 } as const;
 export type AnalyticsEvent = keyof typeof EVENT_PARAMS;

@@ -56,6 +56,36 @@ export const mateExercises = {
     { text: { zh: '走 dxe5 吃马，只少一个兵', en: 'Play dxe5, taking the knight and losing only a pawn' }, correct: true, feedback: { zh: '对。dxe5 之后白方用后吃 g4 象，黑方少一个兵，但不会被将死。', en: 'Right. After dxe5 White takes the g4 bishop with the queen; Black is a pawn down but not mated.' } },
     { text: { zh: '走 Ke7，先躲开', en: 'Play Ke7 to step aside' }, feedback: { zh: 'Ke7 解决不了任何问题：白方先把后救走，黑方白丢一个兵，还失去了易位的权利。', en: 'Ke7 solves nothing: White simply saves the queen, and Black has lost a pawn and the right to castle.' } },
   ] },
+  opera: { prompt: { zh: '歌剧院杀里，为什么黑王不能吃掉 d8 的车？', en: 'In the Opera mate, why can the king not take the rook on d8?' }, choices: [
+    { text: { zh: '因为 g5 象从斜线保护车', en: 'Because the g5 bishop protects it along the diagonal' }, correct: true, feedback: { zh: '对。g5 象经过 f6、e7 保护 d8，同时控制 e7。没有这只象，黑王就能吃车。', en: 'Right. The g5 bishop guards d8 through f6 and e7 and also covers e7. Without it the king could simply take the rook.' } },
+    { text: { zh: '因为王被将军时不能吃子', en: 'Because a king in check cannot capture' }, feedback: { zh: '王被将军时可以吃掉将军的子，只要那个子没有保护。这里的关键是车有保护。', en: 'A king in check may capture the checking piece as long as it is unprotected. The point here is that the rook is protected.' } },
+    { text: { zh: '因为另一只白车在 d1 保护它', en: 'Because the other white rook protects it from d1' }, feedback: { zh: '最后的局面里 d1 已经没有车了：一只白车在 d7 换掉了，另一只就是 d8 的车。保护它的是 g5 象。', en: 'In the final position there is no rook on d1: one white rook was traded on d7 and the other is the one on d8. The g5 bishop is the protector.' } },
+  ] },
+  morphy: { prompt: { zh: '莫菲杀和皮尔斯伯里杀有什么区别？', en: 'What is the difference between Morphy\'s mate and Pillsbury\'s mate?' }, choices: [
+    { text: { zh: '莫菲杀是象将军、车封线；皮尔斯伯里杀是车将军、象管角格', en: 'In Morphy\'s mate the bishop checks and the rook seals a file; in Pillsbury\'s the rook checks and the bishop holds the corner' }, correct: true, feedback: { zh: '对。两个杀法都用车和象，只是哪枚子将军、哪枚子封锁换了过来。', en: 'Right. Both use a rook and a bishop; they only swap which piece checks and which one blocks.' } },
+    { text: { zh: '莫菲杀需要后，皮尔斯伯里杀不需要', en: 'Morphy\'s mate needs a queen and Pillsbury\'s does not' }, feedback: { zh: '两个杀法的最后一步都只靠车和象。课上的后只是用来弃掉、打开线路的。', en: 'Both final positions need only a rook and a bishop. The lesson\'s queen is only there to be sacrificed and open the lines.' } },
+    { text: { zh: '两个杀法都要求王在棋盘中央', en: 'Both need the king in the centre' }, feedback: { zh: '恰好相反：两个杀法里王都在角落或角落旁边，棋盘的边线帮了进攻方的忙。', en: 'The opposite: in both, the king is in or next to the corner, and the edge of the board does part of the work.' } },
+  ] },
+  hook: { prompt: { zh: '钩形杀里，为什么黑王不能吃掉 f6 的马？', en: 'In the hook mate, why can the king not take the knight on f6?' }, choices: [
+    { text: { zh: '因为 e5 兵保护马', en: 'Because the e5 pawn protects it' }, correct: true, feedback: { zh: '对。兵是链条的最后一环：兵护马，马护车。少了这个兵，王就能吃马逃出去。', en: 'Right. The pawn is the last link of the chain: pawn guards knight, knight guards rook. Without it the king takes the knight and escapes.' } },
+    { text: { zh: '因为马在将军', en: 'Because the knight is giving check' }, feedback: { zh: '将军的是车，不是马。马的任务是保护车和控制格子。', en: 'The rook gives check, not the knight. The knight protects the rook and covers squares.' } },
+    { text: { zh: '因为王不能斜着走', en: 'Because the king cannot move diagonally' }, feedback: { zh: '王可以向任何方向走一格，包括斜着走。它不能吃马，只是因为马有保护。', en: 'The king moves one square in any direction, diagonals included. It cannot take the knight only because the knight is protected.' } },
+  ] },
+  damiano: { prompt: { zh: '达米亚诺杀里，g6 兵起什么作用？', en: 'What does the g6 pawn do in Damiano\'s mate?' }, choices: [
+    { text: { zh: '它保护 h7 的后，让王不能吃后', en: 'It protects the queen on h7 so the king cannot take it' }, correct: true, feedback: { zh: '对。没有 g6 兵，后到 h7 将军只会被王吃掉。所以防守方最好的办法常常是 fxg6 吃掉这个兵。', en: 'Right. Without the g6 pawn, a queen check on h7 is simply captured. That is why the defender often answers with fxg6.' } },
+    { text: { zh: '它在将军', en: 'It gives the check' }, feedback: { zh: '将军的是后。g6 的兵只攻击 f7 和 h7，并不攻击 g8 的王。', en: 'The queen gives the check. A pawn on g6 only attacks f7 and h7, not the king on g8.' } },
+    { text: { zh: '它挡住黑方的车', en: 'It blocks a black rook' }, feedback: { zh: 'g6 兵没有挡住什么，它的任务是保护后。', en: 'The pawn blocks nothing; its job is to protect the queen.' } },
+  ] },
+  epaulette: { prompt: { zh: '肩章杀里，为什么后不需要保护？', en: 'In the epaulette mate, why does the queen need no protection?' }, choices: [
+    { text: { zh: '后离王隔一格，王够不着它', en: 'It stands two squares from the king, out of reach' }, correct: true, feedback: { zh: '对。王只能走一格，后隔着一格将军，王吃不到；王的退路又被自己的子堵住了。', en: 'Right. The king moves only one square, so it cannot reach the queen, and its own pieces block the way out.' } },
+    { text: { zh: '因为有一只车保护它', en: 'Because a rook protects it' }, feedback: { zh: '这个杀法里后不需要任何保护。真正帮了进攻方的，是王两边它自己的子。', en: 'In this mate the queen needs no protector at all. What helps the attacker are the king\'s own pieces on both sides.' } },
+    { text: { zh: '因为将军的子不能被吃', en: 'Because a checking piece cannot be captured' }, feedback: { zh: '将军的子是可以被吃掉的，只要有子够得着。这里是因为黑王和其他黑子都够不着 e6。', en: 'A checking piece can be captured if something reaches it. Here neither the king nor any other black piece can reach e6.' } },
+  ] },
+  dovetail: { prompt: { zh: '鸽尾杀和燕尾杀有什么共同点？', en: 'What do the dovetail and the swallow\'s tail have in common?' }, choices: [
+    { text: { zh: '受保护的后贴身将军，后够不到的两格被王自己的子堵住', en: 'A protected queen checks next to the king, and the two squares it cannot reach hold the king\'s own pieces' }, correct: true, feedback: { zh: '对。区别只在于后是从斜线来（鸽尾杀），还是从正面来（燕尾杀）。', en: 'Right. The only difference is whether the queen comes from the diagonal (dovetail) or face to face (swallow\'s tail).' } },
+    { text: { zh: '后都在王前面隔一格将军', en: 'In both the queen checks from two squares away' }, feedback: { zh: '隔一格将军的是肩章杀。鸽尾杀和燕尾杀里后都贴着王，所以必须有保护。', en: 'Checking from two squares away is the epaulette mate. In the dovetail and the swallow\'s tail the queen touches the king, so it must be protected.' } },
+    { text: { zh: '都需要两只车', en: 'Both need two rooks' }, feedback: { zh: '堵住王的可以是它自己的任何子：车、象、兵都行。课上的鸽尾杀用的是车和兵。', en: 'Any of the king\'s own pieces can do the blocking: rooks, bishops or pawns. The lesson\'s dovetail uses a rook and a pawn.' } },
+  ] },
 } satisfies Record<string, CourseQuiz>
 
 export const mateReviewExercises = {
@@ -108,5 +138,35 @@ export const mateReviewExercises = {
     { zh: '不看课文，走出莱加尔杀的完整着法。', en: 'Play out Légal\'s mate in full without the lesson.' },
     { zh: '说明为什么 Bg4 对 f3 马的牵制不是“绝对牵制”。', en: 'Explain why the Bg4 pin on the f3 knight is not an absolute pin.' },
     { zh: '在 Nxe5 之后找出黑方最好的应着，并算出之后双方的子力。', en: 'After Nxe5, find Black\'s best reply and count the material afterwards.' },
+  ],
+  opera: [
+    { zh: '不看课文，从 16.Qb8+ 开始走出最后两步。', en: 'Play the last two moves from 16.Qb8+ without looking.' },
+    { zh: '说明 Bg5 和 Bb5 两次牵制在这盘棋里各起了什么作用。', en: 'Explain what the two pins, Bg5 and Bb5, did in this game.' },
+    { zh: '换成黑方进攻 e1 的白王，摆出一次歌剧院杀。', en: 'Set up an Opera mate with Black attacking the king on e1.' },
+  ],
+  morphy: [
+    { zh: '不看课文，走出课上的两步杀，并说明黑方不吃后时怎样将死。', en: 'Play the lesson\'s mate in two without looking, and show the mate if Black does not take the queen.' },
+    { zh: '把莫菲杀里车和象的分工互换，摆出一个皮尔斯伯里杀。', en: 'Swap the jobs of the rook and bishop from Morphy\'s mate and set up a Pillsbury\'s mate.' },
+    { zh: '说明为什么 1.Bxf6 不行，而 1.Qxf6 可以。', en: 'Explain why 1.Bxf6 fails while 1.Qxf6 works.' },
+  ],
+  hook: [
+    { zh: '不看课文，走出课上的两步杀，并说明 1.Nf6 威胁什么。', en: 'Play the lesson\'s mate in two without looking and say what 1.Nf6 threatens.' },
+    { zh: '拿掉 e5 兵，看看黑王怎样逃脱。', en: 'Remove the e5 pawn and find how the king escapes.' },
+    { zh: '说明钩形杀和阿拉伯杀有什么相同、有什么不同。', en: 'Explain what the hook mate and the Arabian mate have in common and how they differ.' },
+  ],
+  damiano: [
+    { zh: '不看课文，走出课上的三步杀，并说明为什么要先弃车。', en: 'Play the lesson\'s mate in three without looking and explain why the rook is sacrificed first.' },
+    { zh: '把 g6 兵换成 f6 兵，摆出一个洛利杀。', en: 'Replace the g6 pawn with a pawn on f6 and set up Lolli\'s mate.' },
+    { zh: '说明 1.Qh3 为什么不行：黑方怎样防守？', en: 'Explain why 1.Qh3 fails: how does Black defend?' },
+  ],
+  epaulette: [
+    { zh: '不看课文，走出课上的两步杀，并说明黑王为什么只能退到 e8。', en: 'Play the lesson\'s mate in two without looking and explain why the king can only go back to e8.' },
+    { zh: '在棋盘侧边，用兵当“肩章”摆一次肩章杀。', en: 'Set up an epaulette mate on the side edge, with pawns as the epaulettes.' },
+    { zh: '说明为什么 1.Qe6+ 不行。', en: 'Explain why 1.Qe6+ fails.' },
+  ],
+  dovetail: [
+    { zh: '不看课文，走出课上的两步杀，并说出 b7 马的两个作用。', en: 'Play the lesson\'s mate in two without looking and name the b7 knight\'s two jobs.' },
+    { zh: '说明为什么 1.Qd6+ 不行。', en: 'Explain why 1.Qd6+ fails.' },
+    { zh: '分别摆出一个鸽尾杀和一个燕尾杀，标出后够不到的两格。', en: 'Set up one dovetail and one swallow\'s tail and mark the two squares the queen cannot reach.' },
   ],
 } satisfies Record<keyof typeof mateExercises, Bilingual[]>

@@ -36,6 +36,8 @@ export interface CourseMessages {
   trapsEyebrow: string; trapsTitle: string; findRefutation: string; notRefutation: string; alsoRefutes: string; betterWas: string
   outcomeMate: string; outcomeMaterial: string; outcomeRegain: string; outcomeCastling: string; outcomeTrapped: string
   classicLink: string; learnThisOpening: string; openingSources: string
+  /** guests: the mate card's lesson link, through sign-in (courses need an account) */
+  signInToLearnMate: string
 }
 
 const zh: CourseMessages = {
@@ -66,6 +68,7 @@ const zh: CourseMessages = {
   reviewSchedule: '完成本课并安排复习', reviewReadyHint: '答对本课检查后即可安排复习',
   soonTitle: '这一阶段即将推出', soonBody: '我们正在为国际象棋重写这一阶段。所有局面都通过走法生成器校验后才会开放。现在可以先学习已开放的阶段。',
   learnThisMate: '学习这个杀法 ›',
+  signInToLearnMate: '登录后学习这个杀法 ›',
 }
 
 const en: CourseMessages = {
@@ -96,6 +99,7 @@ const en: CourseMessages = {
   reviewSchedule: 'Finish the lesson and schedule reviews', reviewReadyHint: 'Answer the check question correctly to schedule reviews',
   soonTitle: 'This stage is coming soon', soonBody: 'We are rewriting this stage for chess. It opens once every position has been checked by the move generator. Meanwhile, start with the stages that are already open.',
   learnThisMate: 'Learn this mate ›',
+  signInToLearnMate: 'Sign in to learn this mate ›',
 }
 
 const es: CourseMessages = {
@@ -127,6 +131,7 @@ const es: CourseMessages = {
   reviewSchedule: 'Terminar la lección y programar repasos', reviewReadyHint: 'Responde bien la pregunta para programar repasos',
   soonTitle: 'Esta etapa llegará pronto', soonBody: 'Estamos reescribiendo esta etapa para el ajedrez. Se abrirá cuando todas las posiciones estén comprobadas por el generador de jugadas. Mientras tanto, empieza por las etapas abiertas.',
   learnThisMate: 'Aprender este mate ›',
+  signInToLearnMate: 'Inicia sesión para aprender este mate ›',
 }
 
 const fr: CourseMessages = {
@@ -158,6 +163,7 @@ const fr: CourseMessages = {
   reviewSchedule: 'Terminer la leçon et planifier les révisions', reviewReadyHint: 'Répondez juste à la question pour planifier les révisions',
   soonTitle: 'Cette étape arrive bientôt', soonBody: 'Nous réécrivons cette étape pour les échecs. Elle ouvrira quand toutes les positions auront été vérifiées par le générateur de coups. En attendant, commencez par les étapes déjà ouvertes.',
   learnThisMate: 'Apprendre ce mat ›',
+  signInToLearnMate: 'Connectez-vous pour apprendre ce mat ›',
 }
 
 const de: CourseMessages = {
@@ -189,6 +195,7 @@ const de: CourseMessages = {
   reviewSchedule: 'Lektion abschließen und Wiederholungen planen', reviewReadyHint: 'Beantworte die Kontrollfrage richtig, um Wiederholungen zu planen',
   soonTitle: 'Diese Stufe kommt bald', soonBody: 'Wir schreiben diese Stufe für Schach neu. Sie öffnet, sobald alle Stellungen vom Zuggenerator geprüft sind. Bis dahin kannst du mit den offenen Stufen beginnen.',
   learnThisMate: 'Dieses Matt lernen ›',
+  signInToLearnMate: 'Anmelden und dieses Matt lernen ›',
 }
 
 const id: CourseMessages = {
@@ -220,6 +227,7 @@ const id: CourseMessages = {
   reviewSchedule: 'Selesaikan pelajaran dan jadwalkan ulasan', reviewReadyHint: 'Jawab soal uji dengan benar untuk menjadwalkan ulasan',
   soonTitle: 'Tahap ini segera hadir', soonBody: 'Kami sedang menulis ulang tahap ini untuk catur. Tahap ini dibuka setelah semua posisi diperiksa oleh generator langkah. Sementara itu, mulailah dari tahap yang sudah terbuka.',
   learnThisMate: 'Pelajari skakmat ini ›',
+  signInToLearnMate: 'Masuk untuk mempelajari skakmat ini ›',
 }
 
 const ja: CourseMessages = {
@@ -251,6 +259,7 @@ const ja: CourseMessages = {
   reviewSchedule: 'レッスンを終えて復習を予定する', reviewReadyHint: '理解度チェックに正解すると復習を予定できます',
   soonTitle: 'この段階は近日公開です', soonBody: 'この段階をチェス用に書き直しています。すべての局面を指し手生成器で確認してから公開します。それまでは公開中の段階から始めてください。',
   learnThisMate: 'このメイトを学ぶ ›',
+  signInToLearnMate: 'ログインしてこのメイトを学ぶ ›',
 }
 
 const ko: CourseMessages = {
@@ -282,6 +291,7 @@ const ko: CourseMessages = {
   reviewSchedule: '레슨을 마치고 복습 예약하기', reviewReadyHint: '확인 문제를 맞히면 복습을 예약할 수 있습니다',
   soonTitle: '이 단계는 곧 공개됩니다', soonBody: '이 단계를 체스에 맞게 다시 쓰고 있습니다. 모든 포지션을 수 생성기로 확인한 뒤 공개합니다. 그동안 이미 공개된 단계부터 시작해 보세요.',
   learnThisMate: '이 메이트 배우기 ›',
+  signInToLearnMate: '로그인하고 이 메이트 배우기 ›',
 }
 
 const messages: Record<Locale, CourseMessages> = { 'zh-CN': zh, en, es, fr, de, id, ja, ko }

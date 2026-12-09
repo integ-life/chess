@@ -1,7 +1,9 @@
-// Name, one-line explanation, legend, Replay and (for signed-in players, who can open the Courses) a
-// "learn this mate" link into the Mates lesson named by MATE_PATTERNS[id].lessonId (design.md §4.2).
+// Name, one-line explanation, legend, Replay and a "learn this mate" link into the Mates lesson named by
+// MATE_PATTERNS[id].lessonId (design.md §4.2). Every named pattern has a lesson. Courses need an account,
+// so guests get the same link through sign-in, which comes back to the lesson (auth.ts safeLoginReturn).
 import { MATE_PATTERNS, type MatePatternMatch } from '../chess/matePatterns'
-import { useAuthStore } from '../auth'
+import { trackEvent } from '../analytics'
+import { mateLessonHash, startUnifiedLogin, useAuthStore } from '../auth'
 import { courseMessages } from '../courseI18n'
 import { useI18n } from '../i18n'
 import type { PatternText } from '../play/endCopy'
@@ -32,7 +34,9 @@ export default function MatePatternCard({ match, pattern, text, animate, onRepla
       </ul>
       <div className="pattern-card__row">
         <button type="button" className="result-card__btn" onClick={onReplay}>↻ {text.patternReplay}</button>
-        {signedIn && lessonId && <a className="result-card__btn" href={`#/course/mates?lesson=${encodeURIComponent(lessonId)}`}>{courseMessages(locale).learnThisMate}</a>}
+        {lessonId && (signedIn
+          ? <a className="result-card__btn" href={mateLessonHash(lessonId)}>{courseMessages(locale).learnThisMate}</a>
+          : <button type="button" className="result-card__btn" onClick={() => { trackEvent('signin_click', { from: 'mate_card' }); startUnifiedLogin(locale, mateLessonHash(lessonId)) }}>{courseMessages(locale).signInToLearnMate}</button>)}
       </div>
     </section>
   )

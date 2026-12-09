@@ -196,6 +196,108 @@ const prose: LessonProse[] = [
     transferNote: { zh: '同样的陷阱出现在另一种开局里，黑方已经吃了后。按同样的方法将死。', en: 'The same trap in a different opening, and Black has already taken the queen. Mate the same way.' },
     defenseNote: { zh: '防守方面对 Nxe5 时应该吃马（dxe5），不要贪吃后。', en: 'Against Nxe5 the defender should take the knight (dxe5) instead of the queen.' },
   },
+  {
+    id: 'opera', patterns: ['opera'],
+    title: { zh: '歌剧院杀', en: 'The Opera mate' },
+    summary: { zh: '王还没有易位，车在底线贴着王将军，远处的象保护车。最有名的例子是莫菲 1858 年在巴黎歌剧院下的一盘棋。', en: 'The king has not castled, a rook checks next to it on the back rank, and a bishop protects the rook from afar. The famous example is Morphy\'s game at the Paris Opera in 1858.' },
+    explanation: [
+      { title: { zh: '不易位的王最危险', en: 'An uncastled king is a target' }, body: { zh: '王留在 e8，中间的线一旦打开，对方的车就能直接冲到底线。歌剧院对局里黑方一直没有易位，莫菲十七步就将死了对手。', en: 'A king left on e8 is exposed as soon as the centre opens, because enemy rooks can run straight to the back rank. In the Opera Game Black never castled, and Morphy mated in seventeen moves.' } },
+      { title: { zh: '牵制和出子速度', en: 'Pins and development' }, body: { zh: '莫菲先出子，再用象牵制黑方的马，让它们动弹不得。被牵制的子保护不了别的格子，后面的连续弃子正是建立在这一点上。', en: 'Morphy developed first, then pinned Black\'s knights with his bishops so they could not move. A pinned piece cannot defend anything else, and that is what made his later sacrifices work.' } },
+      { title: { zh: '弃后引开最后一个防守子', en: 'A queen sacrifice removes the last defender' }, body: { zh: 'Qb8+ 弃后，逼 d7 马离开去吃后，d8 就没人保护了。这时 Rd8# 由 g5 象从斜线保护，黑王无路可走。', en: 'Qb8+ sacrifices the queen so the d7 knight has to leave to take it, and nobody guards d8 any more. Rd8# is then protected by the g5 bishop along the diagonal, and the king has nowhere to go.' } },
+    ],
+    pattern: [
+      { zh: '王还在 e8（或 e1），没有易位', en: 'The king is still on e8 (or e1) and has not castled' },
+      { zh: '车能走到王旁边的底线格将军', en: 'A rook can check from the back-rank square next to the king' },
+      { zh: '远处的象保护这只车', en: 'A bishop protects that rook from a distance' },
+    ],
+    transferNote: { zh: '这次是黑方进攻 e1 的白王。车沿 d 线冲到底线，b3 象从远处保护它。', en: 'Now Black attacks the king on e1. The rook runs down the d-file to the back rank, and the b3 bishop protects it from afar.' },
+    defenseNote: { zh: '防守方要尽早易位；王还在中间时，不要让对方的车占住打开的线。', en: 'The defender should castle early, and while the king is still in the centre, keep enemy rooks off the open files.' },
+  },
+  {
+    id: 'morphy', patterns: ['morphy', 'pillsbury'],
+    title: { zh: '莫菲杀与皮尔斯伯里杀', en: 'Morphy\'s mate and Pillsbury\'s mate' },
+    summary: { zh: '车和象配合对付角落里的王：一个将军，一个控制旁边的格子。', en: 'Rook and bishop team up against a king in the corner: one gives check, the other takes the square next to it.' },
+    explanation: [
+      { title: { zh: '莫菲杀：象将军，车封线', en: 'Morphy\'s mate: the bishop checks, the rook seals' }, body: { zh: '王在 h8，h7 是自己的兵。象沿长斜线将军，车占住 g 线控制 g8，王就无处可逃。这个杀法以美国棋手保罗·莫菲命名。', en: 'With the king on h8 and its own pawn on h7, a bishop checks along the long diagonal and a rook on the g-file covers g8, so the king has no square. It is named after the American player Paul Morphy.' } },
+      { title: { zh: '皮尔斯伯里杀：车将军，象管角格', en: 'Pillsbury\'s mate: the rook checks, the bishop holds the corner' }, body: { zh: '王在 g8（白王在 g1），f8 是自己的车。车沿 g 线将军，象从长斜线控制角落，王同样被关死。用的还是车和象，只是分工换了过来。它以美国棋手哈里·皮尔斯伯里命名。', en: 'With the king on g8 (g1 for White) and its own rook on f8, a rook checks down the g-file and a bishop on the long diagonal holds the corner. The same two pieces mate, with their jobs swapped. It is named after the American player Harry Pillsbury.' } },
+      { title: { zh: '先打开 g 线和长斜线', en: 'Open the g-file and the long diagonal first' }, body: { zh: '这类杀法通常要先清除挡路的子。课上用后吃掉 f6 马：黑方吃后，g 线和长斜线一起打开；不吃，Qxg7# 同样是将死。', en: 'These mates usually need a blocker removed first. In the lesson the queen takes the f6 knight: if Black takes back, the g-file and the long diagonal open together; if not, Qxg7# is mate anyway.' } },
+    ],
+    pattern: [
+      { zh: '王在角落或角落旁边', en: 'The king is in the corner or next to it' },
+      { zh: '象占住通向角落的长斜线', en: 'A bishop holds the long diagonal to the corner' },
+      { zh: '车占住王旁边或王所在的直线', en: 'A rook holds the file next to or through the king' },
+    ],
+    transferNote: { zh: '这次是皮尔斯伯里杀：黑方的 b7 象已经控制 h1，找出车怎样将死。', en: 'This is Pillsbury\'s mate: Black\'s b7 bishop already holds h1. Find how the rook mates.' },
+    defenseNote: { zh: '防守方要盯住对方长斜线上的象，不要轻易让王前的 g 兵被换掉或吃掉。', en: 'The defender watches the enemy bishop on the long diagonal and avoids losing or trading the g-pawn in front of the king.' },
+  },
+  {
+    id: 'hook', patterns: ['hook'],
+    title: { zh: '钩形杀', en: 'Hook mate' },
+    summary: { zh: '车贴身将军，马保护车，兵又保护马：三枚子连成一个“钩”。', en: 'A rook checks next to the king, a knight protects the rook and a pawn protects the knight: three pieces linked like a hook.' },
+    explanation: [
+      { title: { zh: '三枚子一条链', en: 'A chain of three pieces' }, body: { zh: '车贴着王将军，王本来可以吃车，但马保护着车；马也在王旁边，王本来可以吃马，但兵又保护着马。每一环都有保护，链条才不会断。', en: 'The rook checks right next to the king, which would normally take it, but the knight protects the rook. The knight also stands next to the king, but a pawn protects the knight. Every link is protected, so the chain holds.' } },
+      { title: { zh: '王自己的兵堵住退路', en: 'The king\'s own pawn blocks the exit' }, body: { zh: '课上的黑王在 e7，f7 是它自己的兵。车、马、兵控制其余的格子，这个兵则把最后一格堵死。这也是钩形杀和阿拉伯杀的区别：王不在角落，需要多一个兵帮忙。', en: 'In the lesson the king is on e7 and f7 holds its own pawn. Rook, knight and pawn cover the other squares, and that pawn closes the last one. That is the difference from the Arabian mate: the king is not in a corner, so one more pawn is needed.' } },
+      { title: { zh: '不将军的一步也可以致命', en: 'A quiet move can be decisive' }, body: { zh: '1.Nf6 并不将军，但它同时控制 e8 和 d7，下一步 Re8# 无法阻止。先找对方没法应付的威胁，比急着将军更重要。', en: '1.Nf6 is not a check, but it covers e8 and d7 at once, and Re8# next cannot be stopped. Finding a threat the opponent cannot meet matters more than rushing to give check.' } },
+    ],
+    pattern: [
+      { zh: '车能走到王旁边将军', en: 'A rook can check from a square next to the king' },
+      { zh: '马在王旁边保护车', en: 'A knight next to the king protects the rook' },
+      { zh: '兵保护马，王旁边有它自己的兵', en: 'A pawn protects the knight, and the king has its own pawn beside it' },
+    ],
+    transferNote: { zh: '这次是黑方进攻 f2 的白王。车、马、兵的关系和课上一样，只是方向反了过来。', en: 'This time Black attacks the king on f2. Rook, knight and pawn work just as in the lesson, only the direction is reversed.' },
+    defenseNote: { zh: '防守方要及时赶走或换掉站在王旁边的马，尤其是有兵保护的马。', en: 'The defender should chase away or trade a knight that settles next to the king, especially one protected by a pawn.' },
+  },
+  {
+    id: 'damiano', patterns: ['damiano', 'lolli'],
+    title: { zh: '达米亚诺杀与洛利杀', en: 'Damiano\'s mate and Lolli\'s mate' },
+    summary: { zh: '兵冲到对方王前，后在兵的保护下贴身将死。', en: 'A pawn reaches the enemy king, and the queen mates right next to the king under the pawn\'s protection.' },
+    explanation: [
+      { title: { zh: '兵是后的靠山', en: 'The pawn backs up the queen' }, body: { zh: '后贴着王将军时，王本来可以吃后。只要有一个兵保护后，王就吃不了。所以进攻方常常先把兵推到 g6 或 f6，再让后冲上来。', en: 'When the queen checks right next to the king, the king would normally take it. A single pawn protecting the queen stops that, which is why attackers often push a pawn to g6 or f6 first and bring the queen in afterwards.' } },
+      { title: { zh: '达米亚诺杀：后在 h7', en: 'Damiano\'s mate: the queen on h7' }, body: { zh: 'g6 兵保护 h7，后从 h 线冲到 h7 将军。名字来自葡萄牙棋手达米亚诺，他在 1512 年出版的书里记下了这个杀法。课上先弃车把王引到 h8，后再沿 h 线追过去。', en: 'The g6 pawn protects h7, and the queen comes down the h-file to check there. It is named after the Portuguese player Pedro Damiano, who published it in 1512. In the lesson a rook sacrifice first draws the king to h8, then the queen follows down the h-file.' } },
+      { title: { zh: '洛利杀：后在 g7', en: 'Lolli\'s mate: the queen on g7' }, body: { zh: 'f6 兵保护 g7，后冲到王的正前方将军。名字来自 18 世纪意大利棋手洛利。两个杀法道理相同：兵在前面开路，后在兵的保护下贴身将军。', en: 'The f6 pawn protects g7, and the queen checks from the square right in front of the king. It is named after the 18th-century Italian player Giambattista Lolli. The idea is the same in both: the pawn leads, and the queen checks under its protection.' } },
+    ],
+    pattern: [
+      { zh: '王在底线，王前有对方的兵', en: 'The king is on its back rank with an enemy pawn close in front' },
+      { zh: '这个兵保护王旁边的一格', en: 'That pawn protects a square next to the king' },
+      { zh: '后能走到这一格将军', en: 'The queen can reach that square with check' },
+    ],
+    transferNote: { zh: '这次是洛利杀：黑方的 f3 兵已经站好，找出后的一步杀。', en: 'This is Lolli\'s mate: Black\'s f3 pawn is already in place. Find the queen\'s mate in one.' },
+    defenseNote: { zh: '防守方要尽早吃掉或挡住冲到王前的兵，例如用 fxg6 吃掉 g6 兵。', en: 'The defender should take or block a pawn that reaches the king, for example by capturing it with fxg6.' },
+  },
+  {
+    id: 'epaulette', patterns: ['epaulette'],
+    title: { zh: '肩章杀', en: 'Epaulette mate' },
+    summary: { zh: '王两侧被自己的子堵住，像军服上的两个肩章，后从正前方隔一格将死。', en: 'The king\'s own pieces stand on both sides of it like epaulettes on a uniform, and the queen mates from two squares in front.' },
+    explanation: [
+      { title: { zh: '自己的子成了墙', en: 'Its own pieces become walls' }, body: { zh: '王在 e8，两只车在 d8 和 f8。平时车在王旁边看起来很安全，可一旦对方的后到了 e6，d8 和 f8 就成了王出不去的两堵墙。', en: 'The king is on e8 with its rooks on d8 and f8. Normally rooks next to the king look safe, but once an enemy queen reaches e6, d8 and f8 are two walls the king cannot get through.' } },
+      { title: { zh: '后隔一格将军', en: 'The queen checks from two squares away' }, body: { zh: '后在 e6 将军时，同时控制 d7、e7 和 f7 三格。后离王隔着一格，王吃不到它，所以后不需要保护。', en: 'From e6 the queen checks and covers d7, e7 and f7 at once. It stands two squares from the king, out of reach, so it needs no protection.' } },
+      { title: { zh: '先把王赶到两肩中间', en: 'Drive the king between its shoulders first' }, body: { zh: '课上的黑王原来在 e7。马的将军挡不住，黑王只能退回 e8，正好走进两只车中间。用将军把王赶到想要的格子，是很多杀法都会用到的手法。', en: 'In the lesson the king starts on e7. A knight check cannot be blocked, so the king has to step back to e8, right between its rooks. Checking to drive the king onto the square you want is a technique many mates use.' } },
+    ],
+    pattern: [
+      { zh: '王在边线上', en: 'The king is on an edge' },
+      { zh: '王沿边线的两侧都是自己的子', en: 'Its own pieces stand on both sides of it along that edge' },
+      { zh: '后能走到王正前方隔一格的地方', en: 'The queen can reach the square two in front of the king' },
+    ],
+    transferNote: { zh: '肩章杀也能发生在棋盘侧边：白王在 h4，h3 和 h5 是它自己的兵。', en: 'The epaulette mate also happens on the side edge: the white king is on h4 with its own pawns on h3 and h5.' },
+    defenseNote: { zh: '防守方不要让自己的子同时堵在王的两边；需要时让王离开边线，或者控制王前隔一格的那一格。', en: 'The defender should avoid parking pieces on both sides of the king; when needed, move the king off the edge or control the square two in front of it.' },
+  },
+  {
+    id: 'dovetail', patterns: ['dovetail', 'swallows-tail'],
+    title: { zh: '鸽尾杀与燕尾杀', en: 'Dovetail mate and swallow\'s tail mate' },
+    summary: { zh: '后在保护下贴身将军，后够不到的两格正好被王自己的子堵住。', en: 'A protected queen checks right next to the king, and the two squares the queen cannot reach hold the king\'s own pieces.' },
+    explanation: [
+      { title: { zh: '后贴身将军能管几格', en: 'What a queen covers from next to the king' }, body: { zh: '后贴着王将军时，能控制王周围的大部分格子，只有两格够不着。如果这两格正好被王自己的子占着，又没有子能吃后，就是将死。', en: 'A queen checking from next to the king covers most of the squares around it; only two are out of its reach. If the king\'s own pieces sit on exactly those squares and nothing can take the queen, it is mate.' } },
+      { title: { zh: '鸽尾杀：后从斜线来', en: 'Dovetail: the queen comes from the diagonal' }, body: { zh: '后在王的斜对角将军（课上是 d6 对 e7），够不到的是王另一侧的两格 e8 和 f7。这两格被黑车和黑兵堵住，形状像木工的燕尾榫（英文叫 dovetail），所以叫鸽尾杀。', en: 'With the queen checking from a diagonal (d6 against e7), the two squares it cannot reach are on the far side of the king, e8 and f7. Black\'s rook and pawn fill them, in a shape like a carpenter\'s dovetail joint.' } },
+      { title: { zh: '燕尾杀：后从正面来', en: 'Swallow\'s tail: the queen comes face to face' }, body: { zh: '后在王的正前方贴身将军，够不到的是王斜后方的两格。这两格被自己的子占住，就像燕子分叉的尾巴。课后的新局面里，白王在 e2，d1 和 f1 的两只车就是燕尾。', en: 'With the queen checking face to face, the squares it cannot reach are the two diagonally behind the king. Filled with the king\'s own pieces, they look like a swallow\'s forked tail. In the transfer position the king is on e2, and the rooks on d1 and f1 are the tail.' } },
+    ],
+    pattern: [
+      { zh: '后在保护下贴着王将军', en: 'A protected queen checks next to the king' },
+      { zh: '后够不到的两格被王自己的子占住', en: 'The two squares the queen cannot reach hold the king\'s own pieces' },
+      { zh: '没有子能吃掉后', en: 'Nothing can capture the queen' },
+    ],
+    transferNote: { zh: '这次是燕尾杀：后要从正面贴上去，先看清是谁保护它。', en: 'This is the swallow\'s tail: the queen has to check face to face. First see what protects it.' },
+    defenseNote: { zh: '王离开原位以后，防守方要注意别让自己的子堵在王身后，同时盯住对方能保护后的兵和马。', en: 'Once the king has left its home square, the defender should avoid hemming it in from behind with its own pieces, and watch the pawns and knights that could support an enemy queen.' },
+  },
 ]
 
 export const mateLessons: MateLesson[] = prose.map((lesson) => ({

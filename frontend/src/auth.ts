@@ -95,8 +95,35 @@ export async function logout(): Promise<void> {
   useAuthStore.getState().clearSession()
 }
 
-export function startUnifiedLogin(locale: string): void {
+const loginReturnKey = 'chess.auth.return'
+
+/** App hash of a Mates lesson (the mate card's "learn this mate" link). */
+export const mateLessonHash = (lessonId: string) => `#/course/mates?lesson=${encodeURIComponent(lessonId)}`
+
+/**
+ * Where to land after a unified login, as an app hash ("#/course/mates?lesson=hook"). The login server
+ * always sends people back to "#/", so the page remembers the target in sessionStorage. Only course
+ * lesson links are accepted, so nothing else can steer the redirect.
+ */
+export function safeLoginReturn(hash: string | null | undefined): string | null {
+  if (!hash) return null
+  const match = /^#\/course\/mates\?lesson=([a-z-]{1,40})$/.exec(hash)
+  return match ? hash : null
+}
+
+/** Starts the unified login. `returnHash` (see safeLoginReturn) is where the app opens once signed in. */
+export function startUnifiedLogin(locale: string, returnHash?: string): void {
+  const target = safeLoginReturn(returnHash)
+  try {
+    if (target) sessionStorage.setItem(loginReturnKey, target)
+    else sessionStorage.removeItem(loginReturnKey)
+  } catch { /* storage blocked: land on the home page as before */ }
   window.location.assign(apiUrl(`/auth/integ/start?ui_locales=${encodeURIComponent(locale)}`))
+}
+
+/** The hash to show after the login callback: the remembered lesson after a successful sign-in, else "#/". */
+export function loginLandingHash(result: { token?: string; error?: string }, remembered: string | null): string {
+  return result.token ? safeLoginReturn(remembered) ?? '#/' : '#/'
 }
 
 export function parseUnifiedLoginFragment(fragment: string): { token?: string; error?: string } | null {
@@ -118,7 +145,9 @@ export function consumeUnifiedLoginCallback(): void {
     useAuthStore.setState({ token: result.token, user: null, ready: false })
   }
   if (result.error) sessionStorage.setItem(unifiedLoginErrorKey, result.error)
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
+  const landing = loginLandingHash(result, sessionStorage.getItem(loginReturnKey))
+  sessionStorage.removeItem(loginReturnKey)
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${landing}`)
 }
 
 export function consumeUnifiedLoginError(): string | null {

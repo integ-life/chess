@@ -4,7 +4,7 @@ import { mateExercises, mateReviewExercises } from './exercises/mates'
 import { acceptedMoves, buildDrillLine, drillChoices, formatLine, moveKey } from './pattern'
 import type { DrillLine } from './pattern'
 import { applyMove, gameStatus, legalMoves } from '../chess/movegen'
-import { moveFromSAN } from '../chess/san'
+import { moveFromSAN, moveToSAN } from '../chess/san'
 import { MATE_PATTERNS, classifyMate, type MatePatternId } from '../chess/matePatterns'
 import type { Position } from '../chess/types'
 
@@ -34,6 +34,33 @@ function matingMoves(pos: Position, n: number): string[] {
   }).map(moveKey).sort()
 }
 
+/** label → the named pattern its final mate classifies as (filled by checkLine) */
+const namedByLine: Record<string, MatePatternId> = {}
+
+/** The pattern each lesson's main line and transfer must end in. */
+const expectedPatterns: Record<string, [main: MatePatternId, transfer: MatePatternId]> = {
+  'kq-mate': ['kq-mate', 'kq-mate'],
+  'kr-box': ['kr-box', 'kr-box'],
+  ladder: ['ladder', 'ladder'],
+  'back-rank': ['back-rank', 'back-rank'],
+  scholars: ['scholars', 'fools'],
+  smothered: ['smothered', 'smothered'],
+  arabian: ['arabian', 'arabian'],
+  anastasia: ['anastasia', 'anastasia'],
+  boden: ['boden', 'double-bishop'],
+  legal: ['legal', 'legal'],
+  opera: ['opera', 'opera'],
+  morphy: ['morphy', 'pillsbury'],
+  hook: ['hook', 'hook'],
+  damiano: ['damiano', 'lolli'],
+  epaulette: ['epaulette', 'epaulette'],
+  dovetail: ['dovetail', 'swallows-tail'],
+}
+/** Patterns a lesson links and explains in prose without playing them on the board (known gap). */
+const proseOnly: Partial<Record<string, MatePatternId[]>> = { ladder: ['queen-ladder'], 'back-rank': ['corridor'] }
+/** Lessons written with a tempting wrong move explained in the main line. */
+const withTraps = ['kq-mate', 'opera', 'morphy', 'hook', 'damiano', 'epaulette', 'dovetail']
+
 function checkLine(label: string, line: DrillLine, patterns: MatePatternId[]) {
   const built = buildDrillLine(line)
   // SAN is written exactly as the generator prints it, including + and #
@@ -48,6 +75,7 @@ function checkLine(label: string, line: DrillLine, patterns: MatePatternId[]) {
   const named = classifyMate(built.positions[n - 1], built.moves[n - 1], last, { ply })
   expect(named?.id, `${label}: named pattern`).toBeDefined()
   expect(patterns, `${label}: ${named?.id}`).toContain(named!.id)
+  namedByLine[label] = named!.id
 
   const solveSide = built.positions[line.steps.findIndex((step) => step.solve)].turn
   line.steps.forEach((step, index) => {
@@ -63,6 +91,8 @@ function checkLine(label: string, line: DrillLine, patterns: MatePatternId[]) {
     expect(matingMoves(pos, remaining), `${label} #${index} ${step.san}: accepted = all fastest mates`).toEqual(accepted)
     for (const trap of step.traps ?? []) {
       const move = moveFromSAN(pos, trap.san)
+      // the page matches a played move to its trap note by SAN string, so the SAN must be canonical
+      expect(moveToSAN(pos, move), `${label} trap SAN`).toBe(trap.san)
       expect(accepted, `${label} trap ${trap.san}`).not.toContain(moveKey(move))
       expect(trap.note.zh).toMatch(han)
     }
@@ -75,9 +105,10 @@ function checkLine(label: string, line: DrillLine, patterns: MatePatternId[]) {
 }
 
 describe('mates course', () => {
-  it('has ten lessons with matching lines, transfers, quizzes and review prompts', () => {
+  it('has sixteen lessons with matching lines, transfers, quizzes and review prompts', () => {
     const ids = mateLessons.map((lesson) => lesson.id)
-    expect(ids).toHaveLength(10)
+    expect(ids).toHaveLength(16)
+    expect(Object.keys(expectedPatterns).sort()).toEqual([...ids].sort())
     expect(Object.keys(mateExamples).sort()).toEqual([...ids].sort())
     expect(Object.keys(mateTransferExamples).sort()).toEqual([...ids].sort())
     expect(Object.keys(mateExercises).sort()).toEqual([...ids].sort())
@@ -114,8 +145,19 @@ describe('mates course', () => {
       expect(main.steps.some((step) => step.solve)).toBe(true)
       expect(formatLine(built.positions[0], built.sans)).toMatch(/^1[.…]/)
       expect(formatLine(transferBuilt.positions[0], transferBuilt.sans).length).toBeGreaterThan(3)
+      // each line ends in its intended pattern, and together the two lines play every pattern the lesson links
+      const shown = [namedByLine[`${lesson.id} main`], namedByLine[`${lesson.id} transfer`]]
+      expect(shown, `${lesson.id}: patterns played`).toEqual(expectedPatterns[lesson.id])
+      expect(new Set([...shown, ...(proseOnly[lesson.id] ?? [])]), `${lesson.id}: every linked pattern is played`).toEqual(new Set(lesson.patterns))
+      if (withTraps.includes(lesson.id)) expect(main.steps.some((step) => step.traps?.length), `${lesson.id}: a trap is explained`).toBe(true)
     })
   }
+
+  it('links all 23 named mate patterns to a lesson, so every mate card can open one', () => {
+    const ids = Object.keys(MATE_PATTERNS) as MatePatternId[]
+    expect(ids).toHaveLength(23)
+    for (const id of ids) expect(MATE_PATTERNS[id].lessonId, id).toBeDefined()
+  })
 
   it('teaches the stalemate trap in the king-and-queen lesson', () => {
     const line = mateExamples['kq-mate']

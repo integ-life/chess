@@ -23,7 +23,7 @@ describe('courses hub', () => {
 
   it('counts only lessons that really exist', () => {
     expect(totalCurriculumLessons).toBe(foundationLessons.length + mateLessons.length + openingLessons.length)
-    expect(totalCurriculumLessons).toBe(30)
+    expect(totalCurriculumLessons).toBe(36)
     expect(curriculumStages[0].lessons).toEqual(foundationLessons.map((lesson) => lesson.title))
     expect(curriculumStages[1].lessons).toEqual(mateLessons.map((lesson) => lesson.title))
     expect(curriculumStages[3].lessons).toEqual(openingLessons.map((lesson) => lesson.title))

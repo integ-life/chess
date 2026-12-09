@@ -119,5 +119,89 @@
       { "san": "Ke7", "solve": false, "why": { "zh": "唯一的合法着。", "en": "The only legal move." } },
       { "san": "Nd5#", "solve": true, "why": { "zh": "c3 马跳到 d5 将军，和莱加尔杀一模一样。", "en": "The c3 knight jumps to d5 with check, exactly as in Légal's mate." } }
     ]
+  },
+  "opera": {
+    "id": "opera-transfer",
+    "title": { "zh": "黑方的车和象，白王还在 e1", "en": "Black's rook and bishop against the king still on e1" },
+    "fen": "3r2k1/5ppp/8/8/8/1b6/4PPPP/4K2R b K - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Rd1#", "solve": true,
+        "traps": [
+          { "san": "Bc2", "note": { "zh": "Bc2？不将军，白方可以易位（O-O）或者走兵给王让路。", "en": "Bc2? It is not a check, and White can castle (O-O) or push a pawn to make room." } }
+        ],
+        "why": { "zh": "车到 d1 贴着王将军，b3 象从远处保护它。d2 被车控制，e2、f2 是白方自己的兵，f1 被车隔着王控制。", "en": "The rook checks from d1, protected from afar by the b3 bishop. The rook covers d2, e2 and f2 hold White's own pawns, and the rook also covers f1 through the king." } }
+    ]
+  },
+  "morphy": {
+    "id": "morphy-transfer",
+    "title": { "zh": "皮尔斯伯里杀：车将军，象管角格", "en": "Pillsbury's mate: the rook checks, the bishop holds the corner" },
+    "fen": "6k1/1b3ppp/3r4/8/8/8/5P1P/5RK1 b - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Rg6#", "solve": true,
+        "traps": [
+          { "san": "Rd1", "note": { "zh": "Rd1？不将军，白方 Rxd1 把车吃掉。", "en": "Rd1? It is not a check, and White simply takes it with Rxd1." } }
+        ],
+        "why": { "zh": "车沿 g 线将军，b7 象控制 h1 角格，g2 被车和象控制。f1 是白方自己的车，f2、h2 是白方自己的兵。", "en": "The rook checks down the g-file and the b7 bishop holds the h1 corner; rook and bishop both cover g2. f1 holds White's own rook, f2 and h2 its own pawns." } }
+    ]
+  },
+  "hook": {
+    "id": "hook-transfer",
+    "title": { "zh": "钩形杀：黑方对 f2 的白王", "en": "Hook mate: Black against the king on f2" },
+    "fen": "6k1/2R2ppp/8/8/5p2/6n1/5KPP/r7 b - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Rf1#", "solve": true,
+        "traps": [
+          { "san": "Ra2+", "note": { "zh": "Ra2+？白王可以走 e1、g1 或 f3，也可以用 Rc2 挡住。", "en": "Ra2+? The king can go to e1, g1 or f3, or the rook blocks with Rc2." } }
+        ],
+        "why": { "zh": "车到 f1 贴身将军。g3 马保护车，f4 兵保护马并控制 e3；g2 是白方自己的兵，e1、g1 和 f3 被车控制，e2 被马控制。", "en": "The rook checks from f1. The g3 knight guards it, the f4 pawn guards the knight and covers e3, and g2 holds White's own pawn. The rook covers e1, g1 and f3, the knight e2." } }
+    ]
+  },
+  "damiano": {
+    "id": "damiano-transfer",
+    "title": { "zh": "洛利杀：f3 兵保护后冲到 g2", "en": "Lolli's mate: the f3 pawn supports the queen on g2" },
+    "fen": "r4rk1/ppp2ppp/8/8/8/5p1q/PPP2P1P/R4RK1 b - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Qg2#", "solve": true,
+        "traps": [
+          { "san": "Qxh2+", "note": { "zh": "Qxh2+？后没有保护，白王直接吃后（Kxh2）。", "en": "Qxh2+? The queen is unprotected and the king simply takes it (Kxh2)." } }
+        ],
+        "why": { "zh": "后到 g2，在白王正前方将军，f3 兵保护它。h1 被后控制，f1、f2 和 h2 是白方自己的车和兵。", "en": "The queen checks from g2, right in front of the king, protected by the f3 pawn. It covers h1, and f1, f2 and h2 hold White's own rook and pawns." } }
+    ]
+  },
+  "epaulette": {
+    "id": "epaulette-transfer",
+    "title": { "zh": "棋盘侧边的肩章杀：白王在 h4", "en": "An epaulette mate on the side edge: the king on h4" },
+    "fen": "1k6/ppq5/8/7P/7K/7P/PP6/R7 b - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Qf4#", "solve": true,
+        "traps": [
+          { "san": "Qg3+", "note": { "zh": "Qg3+？后贴着王却没有保护，白王吃后（Kxg3）。", "en": "Qg3+? The queen is next to the king with no protection, and the king takes it (Kxg3)." } }
+        ],
+        "why": { "zh": "后到 f4，在白王正前方隔一格将军，控制 g3、g4 和 g5。h3 和 h5 是白方自己的兵，像肩章一样挡住王沿边线逃走。", "en": "The queen checks from f4, two squares in front of the king, and covers g3, g4 and g5. White's own pawns on h3 and h5 sit like epaulettes and block the way along the edge." } }
+    ]
+  },
+  "dovetail": {
+    "id": "dovetail-transfer",
+    "title": { "zh": "燕尾杀：后从正面贴身将军", "en": "Swallow's tail mate: the queen checks face to face" },
+    "fen": "6k1/4qppp/8/8/3p4/4B3/PP2K1PP/3R1R2 b - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Qxe3#", "solve": true,
+        "traps": [
+          { "san": "dxe3", "note": { "zh": "dxe3？兵吃象不将军，白王有时间走开。", "en": "dxe3? The pawn takes the bishop without check, and the king has time to walk away." } }
+        ],
+        "why": { "zh": "后吃掉 e3 象，正面贴着白王将军，d4 兵保护它。d1、f1 是白方自己的车，像燕子分叉的尾巴；d2、f2、d3、f3 被后控制，e1 被后隔着王控制。", "en": "The queen takes the e3 bishop and checks face to face, protected by the d4 pawn. White's own rooks on d1 and f1 form the swallow's forked tail; the queen covers d2, f2, d3 and f3, and e1 through the king." } }
+    ]
   }
 }
