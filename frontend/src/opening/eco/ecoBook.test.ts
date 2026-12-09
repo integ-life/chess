@@ -11,7 +11,7 @@ import { OPENING_FAMILIES, familyOf } from './families'
 import { buildOpeningBook, loadOpeningBook, matchOpening, openingAt, type EcoBookData } from './matcher'
 
 const data = bookJson as EcoBookData
-const book = buildOpeningBook(data)
+const book = buildOpeningBook(data, OPENING_FAMILIES)
 
 function sanLine(pgn: string): string[] {
   let pos = fromFEN(START_FEN)

@@ -445,7 +445,4 @@ const raw: Record<string, OpeningFamilyInfo> = {
 
 export const OPENING_FAMILIES: Readonly<Record<string, OpeningFamilyInfo>> = raw
 
-/** Family string as used for lookups: the name before ':' and before ','. */
-export function familyOf(name: string): string {
-  return name.split(':')[0].split(',')[0].trim()
-}
+export { familyOf } from './matcher'

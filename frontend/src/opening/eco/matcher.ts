@@ -7,7 +7,13 @@ import { applyMove } from '../../chess/movegen'
 import { moveFromICCS } from '../../chess/notation'
 import { isLegal } from '../../chess/position'
 import type { Move, Position } from '../../chess/types'
-import { OPENING_FAMILIES, familyOf } from './families'
+// type-only: the family notes are loaded lazily together with the book (see loadOpeningBook)
+import type { OpeningFamilyInfo } from './families'
+
+/** Family string as used for lookups: the name before ':' and before ','. */
+export function familyOf(name: string): string {
+  return name.split(':')[0].split(',')[0].trim()
+}
 
 export interface EcoBookData {
   source: string
@@ -59,9 +65,11 @@ export interface OpeningBook {
   inBook: Set<string>
   /** position key -> book continuations from that position (UCI), in book order */
   next: Map<string, string[]>
+  /** zh names and notes per family (families.ts); empty when built without them */
+  families: Readonly<Record<string, OpeningFamilyInfo>>
 }
 
-export function buildOpeningBook(data: EcoBookData): OpeningBook {
+export function buildOpeningBook(data: EcoBookData, families: Readonly<Record<string, OpeningFamilyInfo>> = {}): OpeningBook {
   const named = new Map<string, number>()
   const inBook = new Set<string>()
   const next = new Map<string, string[]>()
@@ -93,14 +101,14 @@ export function buildOpeningBook(data: EcoBookData): OpeningBook {
     // first line wins on a duplicate final position (the shipped book has none; build script checks)
     if (!named.has(entry.key)) named.set(entry.key, index)
   })
-  return { data, named, inBook, next }
+  return { data, named, inBook, next, families }
 }
 
 export function openingInfo(book: OpeningBook, index: number): OpeningInfo {
   const [eco, name, moves] = book.data.lines[index]
   const family = familyOf(name)
   const colon = name.indexOf(':')
-  const zh = OPENING_FAMILIES[family]
+  const zh = book.families[family]
   return {
     eco, name, family,
     variation: colon >= 0 ? name.slice(colon + 1).trim() : null,
@@ -156,7 +164,7 @@ export function loadedOpeningBook(): OpeningBook | null {
 
 /** Lazily load and index the book (separate chunk). The promise is cached. */
 export function loadOpeningBook(): Promise<OpeningBook> {
-  loading ??= import('./eco-book.json').then((m) => (loaded = buildOpeningBook(m.default as EcoBookData))).catch((err) => {
+  loading ??= Promise.all([import('./eco-book.json'), import('./families')]).then(([m, f]) => (loaded = buildOpeningBook(m.default as EcoBookData, f.OPENING_FAMILIES))).catch((err) => {
     loading = null
     throw err
   })

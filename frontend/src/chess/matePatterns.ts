@@ -214,12 +214,15 @@ function scholarsMate(c: Ctx): Hit | null {
   return { attackerSquares: [q, bishop], keySquares: [c.king, q], lines: [checkLine(c, q), [bishop, q]] }
 }
 
-// Légal's mate: the queen-sacrifice trap finished by three minor pieces (B + N + N); the bishop sits
-// next to the king. Narrow form: a knight gives mate, every attacker piece that checks or guards a
-// flight square is exactly {B, N, N}, the attacker has no queen left, ply (if given) <= 20.
+// Légal's mate: the queen-sacrifice trap finished by three minor pieces (B + N + N). Narrow form
+// (Wikipedia archetype): the king on e7 (e2), the bishop on f7 (f2), a knight gives mate, every
+// attacker piece that checks or guards a flight square is exactly {B, N, N}, the attacker has no
+// queen left, ply (if given) <= 20.
 function legalsMate(c: Ctx): Hit | null {
   if (typeAt(c, c.move.to) !== 'h' || !c.checkers.includes(c.move.to)) return null
   if (c.ply !== undefined && c.ply > 20) return null
+  const home = backRank(c)
+  if (c.king !== sq(4, home + c.fwd) || !isMine(c, sq(5, home + c.fwd), 'e')) return null
   if (c.board.some((p) => p?.color === c.attacker && p.type === 'a')) return null
   const involved = new Set<Square>(c.checkers)
   for (const n of c.nbrs) for (const s of n.coverers) involved.add(s)
@@ -324,11 +327,12 @@ function pillsbury(c: Ctx): Hit | null {
   return null
 }
 
-// Opera mate (Morphy, Paris 1858, Rd8#): rook checks from the adjacent square on the king's back rank,
-// guarded by a bishop.
+// Opera mate (Morphy, Paris 1858, Rd8#): an UNCASTLED king (still on e1/e8) is mated by a rook on the
+// adjacent back-rank square, guarded by a bishop. The corner version with the rook on h8 guarded from
+// the long diagonal is Mayet's mate, which we do not name (null).
 function opera(c: Ctx): Hit | null {
   const r = singleChecker(c, 'r')
-  if (r === null || c.kr !== backRank(c) || rankOf(r) !== c.kr || cheb(r, c.king) !== 1) return null
+  if (r === null || c.king !== sq(4, backRank(c)) || rankOf(r) !== c.kr || cheb(r, c.king) !== 1 || isCorner(r)) return null
   const bishop = protectors(c, r).find((s) => typeAt(c, s) === 'e')
   if (bishop === undefined) return null
   return { attackerSquares: [r, bishop], keySquares: [c.king, r, ...ownNbrs(c)], lines: [checkLine(c, r), [bishop, r]] }
@@ -554,7 +558,7 @@ export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
     quipZh: '谁都会中一次这招。', quipEn: 'Four moves. Everyone falls for it once.',
     loserQuipZh: '谁都会中一次，这次轮到你了。', loserQuipEn: 'Everyone falls for it once. That was yours.' },
   legal: { nameZh: '莱加尔杀', nameEn: "Légal's Mate",
-    blurbZh: '先弃掉后，再用两匹马和一只象把王将死。', blurbEn: 'After the queen is given up, two knights and a bishop mate the king.' },
+    blurbZh: '先弃掉后，再用两匹马和一只象把 e7（e2）的王将死。', blurbEn: 'A queen is given up, then two knights and a bishop mate the king on e7 (e2).' },
   smothered: { nameZh: '闷杀', nameEn: 'Smothered Mate',
     blurbZh: '王四周全是自己的子，马一将军就无路可走。', blurbEn: 'A knight gives check and every square around the king is taken by its own pieces.' },
   arabian: { nameZh: '阿拉伯杀', nameEn: 'Arabian Mate',
@@ -574,9 +578,9 @@ export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
   'double-bishop': { nameZh: '双象杀', nameEn: 'Double Bishop Mate',
     blurbZh: '两只象在相邻的平行斜线上，一个将军，一个封退路。', blurbEn: 'Two bishops on neighbouring parallel diagonals: one checks, the other cuts off the escape.' },
   damiano: { nameZh: '达米亚诺杀', nameEn: "Damiano's Mate",
-    blurbZh: '兵在 g6 护住后，后在 h7 将死底线上的王。', blurbEn: 'A pawn on g6 protects the queen as it mates on h7.' },
+    blurbZh: '兵站在王的正前方第二格护住后，后从边线斜角贴身将死。', blurbEn: 'A pawn two squares in front of the king protects the queen as it mates from the edge file beside it.' },
   lolli: { nameZh: '洛利杀', nameEn: "Lolli's Mate",
-    blurbZh: '兵在 f6 护住后，后冲到 g7 将死王。', blurbEn: 'With a pawn on f6 for support, the queen mates on g7.' },
+    blurbZh: '兵从斜后方护住后，后冲到王的正前方将死。', blurbEn: 'With a pawn diagonally behind it for support, the queen mates on the square right in front of the king.' },
   epaulette: { nameZh: '肩章杀', nameEn: 'Epaulette Mate',
     blurbZh: '王两侧被自己的子像肩章一样堵住，后从正前方将死。', blurbEn: "The king's own pieces stand on both sides of it like epaulettes, and the queen mates from the front." },
   'swallows-tail': { nameZh: '燕尾杀', nameEn: "Swallow's Tail Mate",
@@ -586,7 +590,7 @@ export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
   ladder: { nameZh: '双车杀', nameEn: 'Ladder Mate (Two Rooks)',
     blurbZh: '两辆车在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'Two rooks on neighbouring lines: one checks along the edge, the other seals the next line.' },
   'queen-ladder': { nameZh: '梯子杀', nameEn: 'Ladder Mate',
-    blurbZh: '后和车在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'Queen and rook on neighbouring lines: one checks along the edge, the other seals the next line.' },
+    blurbZh: '后和另一个重子在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'A queen and another heavy piece on neighbouring lines: one checks along the edge, one seals the next line.' },
   'back-rank': { nameZh: '底线杀', nameEn: 'Back-Rank Mate',
     blurbZh: '王被自己的兵挡在底线，车或后沿底线将死。', blurbEn: 'The king is walled in by its own pawns, and a rook or queen mates along the back rank.',
     quipEn: 'Players call the missing escape square "luft": air.' },

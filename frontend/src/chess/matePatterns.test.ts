@@ -11,7 +11,8 @@ import { fileOf, onBoard, rankOf, sq } from './types'
 // A fixture is a real checkmate: either a FEN before the mating move + that move, or a move list from
 // the start (for the opening mates, whose definition depends on the opening position).
 // "W:" fixtures reproduce the archetype diagram of that pattern on Wikipedia's "Checkmate pattern" page.
-interface Fixture { name: string; fen?: string; uci?: string; moves?: string; expect: MatePatternId | null; not?: MatePatternId; variants?: boolean }
+// variants: true = also mirrored, colour-swapped and both; 'colour' = colour-swapped only (patterns tied to the e-file king).
+interface Fixture { name: string; fen?: string; uci?: string; moves?: string; expect: MatePatternId | null; not?: MatePatternId; variants?: boolean | 'colour' }
 
 const POSITIVE: Fixture[] = [
   { name: "Fool's mate 1.f3 e5 2.g4 Qh4#", moves: 'f2f3 e7e5 g2g4 d8h4', expect: 'fools' },
@@ -28,7 +29,10 @@ const POSITIVE: Fixture[] = [
   { name: "W: Morphy's mate Bf6#", fen: '3B3k/7p/8/8/8/8/8/6RK w - - 0 1', uci: 'd8f6', expect: 'morphy', variants: true },
   { name: "Pillsbury's mate Rg3# (bishop on the long diagonal)", fen: '5rk1/5p1p/8/8/8/R7/1B6/6K1 w - - 0 1', uci: 'a3g3', expect: 'pillsbury', variants: true },
   { name: "W: Pillsbury's mate Rg1# (Bf6)", fen: '5rk1/5p1p/5B2/8/8/8/7K/R7 w - - 0 1', uci: 'a1g1', expect: 'pillsbury', variants: true },
-  { name: 'W: Opera mate Rd8#', fen: '4kb2/5p2/8/6B1/8/8/8/3R2K1 w - - 0 1', uci: 'd1d8', expect: 'opera', variants: true },
+  { name: 'W: Opera mate Rd8#', fen: '4kb2/5p2/8/6B1/8/8/8/3R2K1 w - - 0 1', uci: 'd1d8', expect: 'opera', variants: 'colour' },
+  { name: 'Arabian mate with the rook on g8: Rg8#', fen: '7k/8/5N2/8/8/8/8/K5R1 w - - 0 1', uci: 'g1g8', expect: 'arabian', variants: true },
+  { name: "Pillsbury's mate with the king on the h-file: Ra7#", fen: '8/7k/6pp/8/2B5/8/1B6/R3K3 w - - 0 1', uci: 'a1a7', expect: 'pillsbury', variants: true },
+  { name: 'Epaulette mate with the king on the h-file: Qf5#', fen: '8/8/7r/7k/7r/8/2Q5/K7 w - - 0 1', uci: 'c2f5', expect: 'epaulette', variants: true },
   { name: "W: Boden's mate Ba6#", fen: '2kr4/3p4/8/8/5B2/8/4B3/6K1 w - - 0 1', uci: 'e2a6', expect: 'boden', variants: true },
   { name: 'Double bishop mate Bb2#', fen: '7k/7p/8/3B4/8/8/8/2B3K1 w - - 0 1', uci: 'c1b2', expect: 'double-bishop', variants: true },
   { name: 'W: Double bishop mate Bc3#', fen: '7k/7p/8/3B4/8/8/8/4B1K1 w - - 0 1', uci: 'e1c3', expect: 'double-bishop', variants: true },
@@ -69,6 +73,22 @@ const NEGATIVE: Fixture[] = [
   { name: 'Double-bishop shape but g8 is covered by a rook: Morphy', fen: '7k/7p/8/8/8/8/8/2B3RK w - - 0 1', uci: 'c1b2', not: 'double-bishop', expect: 'morphy', variants: true },
   { name: 'Pillsbury shape but the corner is covered by a queen', fen: '5rk1/5p1p/8/8/8/R7/1Q6/6K1 w - - 0 1', uci: 'a3g3', not: 'pillsbury', expect: 'corridor', variants: true },
   { name: 'Opera shape but the rook is guarded by a knight', fen: '4kb2/5p2/2N5/8/8/8/8/3R2K1 w - - 0 1', uci: 'd1d8', not: 'opera', expect: null, variants: true },
+  // Wikipedia patterns we do not name, placed next to the ones we do: all must stay unnamed (null)
+  { name: "W: Mayet's mate Rh8# (corner rook guarded from the long diagonal)", fen: '6k1/5p2/8/8/8/8/1B6/K6R w - - 0 1', uci: 'h1h8', not: 'opera', expect: null, variants: true },
+  { name: 'W: Kill box mate Ra6#', fen: '8/8/7R/k7/2Q5/8/8/7K w - - 0 1', uci: 'h6a6', not: 'queen-ladder', expect: null, variants: true },
+  { name: "W: Vuković's mate Re7#", fen: '4k3/R7/4NK2/8/8/8/8/8 w - - 0 1', uci: 'a7e7', not: 'hook', expect: null, variants: true },
+  { name: "W: Anderssen's mate Rh8#", fen: '6k1/6P1/5K2/8/8/8/8/7R w - - 0 1', uci: 'h1h8', not: 'back-rank', expect: null, variants: true },
+  { name: "W: Greco's mate Qh5#", fen: '7k/6p1/8/8/2B5/8/4Q3/K7 w - - 0 1', uci: 'e2h5', not: 'anastasia', expect: null, variants: true },
+  { name: 'W: Blind swine mate Rbg7#', fen: '5rk1/1R5R/8/8/8/8/8/K7 w - - 0 1', uci: 'b7g7', not: 'ladder', expect: null, variants: true },
+  { name: 'W: Triangle mate Qd6#', fen: '3R4/4kp2/8/8/8/8/8/3Q2K1 w - - 0 1', uci: 'd1d6', not: 'dovetail', expect: null, variants: true },
+  { name: "W: Max Lange's mate Qg8#", fen: '4Q3/5Bpk/7p/8/8/8/8/K7 w - - 0 1', uci: 'e8g8', not: 'dovetail', expect: null, variants: true },
+  { name: "W: Réti's mate Bd8#", fen: '1nb5/1pk5/2p5/6B1/8/8/8/3R2K1 w - - 0 1', uci: 'g5d8', not: 'double-bishop', expect: null, variants: true },
+  { name: 'W: Suffocation mate Ne7#', fen: '5rk1/5p1p/8/3N4/8/2B5/8/K7 w - - 0 1', uci: 'd5e7', not: 'smothered', expect: null, variants: true },
+  { name: 'W: Corner mate Nf7#', fen: '7k/7p/3N4/8/8/8/8/K5R1 w - - 0 1', uci: 'd6f7', not: 'smothered', expect: null, variants: true },
+  { name: "W: Blackburne's mate Bh7#", fen: '5rk1/8/8/6N1/8/3B4/1B6/K7 w - - 0 1', uci: 'd3h7', not: 'double-bishop', expect: null, variants: true },
+  { name: 'W: Balestra mate Be6#', fen: '6k1/8/7Q/8/6B1/8/8/K7 w - - 0 1', uci: 'g4e6', not: 'double-bishop', expect: null, variants: true },
+  { name: "W: Damiano's bishop mate Qf7#", fen: '5k2/8/6B1/8/8/8/Q7/K7 w - - 0 1', uci: 'a2f7', not: 'lolli', expect: null, variants: true },
+  { name: 'W: Double knight mate Nc7#', fen: 'k1n5/pp1N4/4N3/8/8/8/8/K7 w - - 0 1', uci: 'e6c7', not: 'smothered', expect: null, variants: true },
   { name: 'Boden shape but b8 is covered by a rook', fen: '2kr4/2pp4/8/8/8/8/4B3/1R4K1 w - - 0 1', uci: 'e2a6', not: 'boden', expect: null, variants: true },
   { name: "Damiano shape but the queen is guarded by a bishop", fen: '5rk1/8/8/8/8/3B4/8/6KQ w - - 0 1', uci: 'h1h7', not: 'damiano', expect: null, variants: true },
   { name: 'Qxg7# guarded by a bishop (landing puzzle 3), not Lolli', fen: PUZZLES[2].fen, uci: 'g4g7', not: 'lolli', expect: null, variants: true },
@@ -107,8 +127,10 @@ function cases(fx: Fixture): Case[] {
   const before = fromFEN(fx.fen!), move = moveFromICCS(fx.uci!)
   const out: Case[] = [{ label: fx.name, before, move }]
   if (fx.variants) {
-    out.push({ label: `${fx.name} [mirrored]`, before: transform(before, mirror, false), move: xMove(move, mirror) })
     out.push({ label: `${fx.name} [colours swapped]`, before: transform(before, flip, true), move: xMove(move, flip) })
+  }
+  if (fx.variants === true) {
+    out.push({ label: `${fx.name} [mirrored]`, before: transform(before, mirror, false), move: xMove(move, mirror) })
     const both: Xform = (s) => flip(mirror(s))
     out.push({ label: `${fx.name} [both]`, before: transform(before, both, true), move: xMove(move, both) })
   }
@@ -220,6 +242,18 @@ describe('mate patterns: table, coverage and overlaps', () => {
     expect(classifyMate(before, moveFromICCS('g5e6'), applyMove(before, mate))).toBeNull()
     const stalemate = fromFEN('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')
     expect(classifyMate(stalemate, e4, stalemate)).toBeNull()
+  })
+
+  it('Légal without ply: the archetype is named, the same mate shifted off e7 is not', () => {
+    const moves = 'e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6 f3e5 g4d1 c4f7 e8e7 c3d5'.split(' ').map(moveFromICCS)
+    let before = fromFEN(START_FEN)
+    for (const m of moves.slice(0, -1)) before = applyMove(before, m)
+    const last = moves[moves.length - 1]
+    expect(classifyMate(before, last, applyMove(before, last))?.id).toBe('legal')
+    const mirrored = transform(before, mirror, false), mm = xMove(last, mirror)
+    const after = applyMove(mirrored, mm)
+    expect(gameStatus(after)).toBe('checkmate')
+    expect(matchAllMates(mirrored, mm, after)).not.toContain('legal')
   })
 
   it('opening mates respect the ply limit when given', () => {

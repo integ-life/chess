@@ -10,7 +10,7 @@ import { OPENING_FAMILIES, familyOf } from './eco/families'
 import { buildOpeningBook, openingAt, type EcoBookData } from './eco/matcher'
 import { loadOpeningBook, toOpeningInfo, traceOpening } from './book'
 
-const book = buildOpeningBook(bookJson as EcoBookData)
+const book = buildOpeningBook(bookJson as EcoBookData, OPENING_FAMILIES)
 
 function san(pgn: string): Move[] {
   let pos = fromFEN(START_FEN)
@@ -59,7 +59,7 @@ describe('traceOpening', () => {
     expect(t.plies.map((p) => p.inBook)).toEqual([true, true, false])
     expect(t.firstExitPly).toBe(2)
     await loadOpeningBook()
-    expect(traceOpening(START_FEN, [e4])?.plies[1].inBook).toBe(true)
+    expect(traceOpening(START_FEN, [e4])?.plies[1]).toMatchObject({ inBook: true, opening: { nameZh: '王兵开局' } })
   })
 
   it('gives every book entry a unique id', () => {

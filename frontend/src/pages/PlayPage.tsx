@@ -32,7 +32,7 @@ import { resolveGameEnd, resultFromPosition, type GameEnd } from '../chess/gameE
 import type { Position } from '../chess/types'
 import { moveToChinese } from '../chess/notation'
 import { useI18n } from '../i18n'
-import { playMessages } from '../playI18n'
+import { playMessages, type PlayMessages } from '../playI18n'
 
 const COLOR_NAME = { r: '红方', b: '黑方' } as const
 type PlayTab = 'game' | 'history'
@@ -129,26 +129,27 @@ function matchWinnerColor(match: OnlineMatch): 'r' | 'b' | null {
   return null
 }
 
-// Interim text until the UI round moves these strings into playI18n. The kind comes from
-// resolveGameEnd: 将死 only for a real local checkmate, stalemate is a draw, unknown is "对局结束".
-function endText(end: GameEnd | null): string {
-  if (!end) return '对局结束'
+// The kind comes from resolveGameEnd: 将死 only for a real local checkmate, stalemate is a draw,
+// an unknown end is "Game over". The win/resign/timeout phrases are still the pre-existing Chinese
+// strings; the UI round moves them to playI18n (design §8.2).
+function endText(end: GameEnd | null, text: PlayMessages): string {
+  if (!end) return text.gameOver
   const winnerText = end.winner ? `${COLOR_NAME[end.winner]}胜` : ''
   switch (end.kind) {
     case 'checkmate': return `${winnerText}（将死）`
-    case 'stalemate': return '逼和，平局'
+    case 'stalemate': return text.stalemateDraw
     case 'resign':
       if (end.viewer === 'winner') return '对手已认输，你获胜'
       if (end.viewer === 'loser') return '你已认输，对手获胜'
-      return end.winner ? `${winnerText}（认输）` : '对局结束'
-    case 'timeout': return end.winner ? `${winnerText}（超时）` : '对局结束'
-    case 'draw-agreement': return '双方同意和棋'
-    default: return '对局结束'
+      return end.winner ? `${winnerText}（认输）` : text.gameOver
+    case 'timeout': return end.winner ? `${winnerText}（超时）` : text.gameOver
+    case 'draw-agreement': return text.drawAgreed
+    default: return text.gameOver
   }
 }
 
-function onlineResultText(match: OnlineMatch, finalPos: Position, finalPly: number) {
-  return endText(resolveGameEnd(gameStatus(finalPos), finalPos.turn, finalPly, null, match, match.playerColor || null))
+function onlineResultText(match: OnlineMatch, finalPos: Position, finalPly: number, text: PlayMessages) {
+  return endText(resolveGameEnd(gameStatus(finalPos), finalPos.turn, finalPly, null, match, match.playerColor || null), text)
 }
 
 async function notifyOpponentResigned(match: OnlineMatch) {
@@ -190,16 +191,18 @@ function OnlineGameResultOverlay({
   match,
   finalPos,
   finalPly,
+  text,
 }: {
   match: OnlineMatch
   finalPos: Position
   finalPly: number
+  text: PlayMessages
 }) {
   if (match.status !== 'finished') return null
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <div className="max-w-[80%] rounded-lg border border-amber-300 bg-white/95 px-5 py-4 text-center shadow-lg">
-        <div className="text-lg font-bold text-amber-950">{onlineResultText(match, finalPos, finalPly)}</div>
+        <div className="text-lg font-bold text-amber-950">{onlineResultText(match, finalPos, finalPly, text)}</div>
         {match.resultReason === 'resign' && (
           <div className="mt-1 text-sm text-gray-600">对局已结束</div>
         )}
@@ -930,7 +933,7 @@ export default function PlayPage() {
               flipped={onlineMatch ? onlineMatch.playerColor === 'b' : config.mode === 'ai' && config.playerColor === 'b'}
             />
             {onlineMatch && (
-              <OnlineGameResultOverlay match={onlineMatch} finalPos={pos} finalPly={displayMoves.length} />
+              <OnlineGameResultOverlay match={onlineMatch} finalPos={pos} finalPly={displayMoves.length} text={text} />
             )}
           </div>
         </div>
@@ -949,8 +952,8 @@ export default function PlayPage() {
           ) : gameOver ? (
             <p className="font-bold text-red-700">
               {onlineMatch
-                ? onlineResultText(onlineMatch, pos, displayMoves.length)
-                : endText(resolveGameEnd(status, pos.turn, displayMoves.length, lastMove, null, config.mode === 'ai' ? config.playerColor : null))}
+                ? onlineResultText(onlineMatch, pos, displayMoves.length, text)
+                : endText(resolveGameEnd(status, pos.turn, displayMoves.length, lastMove, null, config.mode === 'ai' ? config.playerColor : null), text)}
             </p>
           ) : thinking || onlineMatch?.botThinking ? (
             <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>
