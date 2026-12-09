@@ -1,6 +1,5 @@
 // Public study records that open in Analysis (/explore?qipu=<id>): the Library's classic games and
-// learning lines. Course pages that still link `canonical-…` ids (the xiangqi course examples) get the
-// friendly not-found message in Analysis; nothing from opening/examples-data.json is bundled from here.
+// learning lines.
 // Library records are built per locale (zh-CN text where we have it, English otherwise) from SAN, through
 // the app's own move generator, so an illegal score fails loudly in tests instead of in the UI.
 import { START_FEN, fromFEN, toFEN } from '../chess/fen'

@@ -16,7 +16,7 @@ export default function ExploreOpeningChip({ tree, currentNodeId }: { tree: Vari
   if (!chip) return null
   return (
     <div className="mb-2" data-testid="explore-opening-chip">
-      <OpeningChip key={chip.info.id} state={chip} text={playMessages[locale]} locale={locale} />
+      <OpeningChip key={chip.info.id} state={chip} text={playMessages[locale]} locale={locale} lessonLink />
     </div>
   )
 }

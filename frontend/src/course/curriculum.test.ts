@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { curriculumStages, openStages, totalCurriculumLessons } from './curriculum'
 import { foundationLessons } from './foundation'
 import { mateLessons, mateExamples, mateTransferExamples } from './mates'
+import { openingLessons } from '../opening/course'
 import { courseMessages } from '../courseI18n'
 import { languages } from '../i18n'
 import { fromFEN } from '../chess/fen'
@@ -16,15 +17,16 @@ describe('courses hub', () => {
   it('lists eight stages and opens only the ones with validated chess lessons', () => {
     expect(curriculumStages.map((stage) => stage.id)).toEqual(['foundation', 'mates', 'tactics', 'opening', 'middlegame-evaluation', 'middlegame-plans', 'endgames', 'practice'])
     expect(curriculumStages.map((stage) => stage.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-    expect(openStages.map((stage) => stage.id)).toEqual(['foundation', 'mates'])
-    expect(openStages.map((stage) => stage.path)).toEqual(['/course/foundation', '/course/mates'])
+    expect(openStages.map((stage) => stage.id)).toEqual(['foundation', 'mates', 'opening'])
+    expect(openStages.map((stage) => stage.path)).toEqual(['/course/foundation', '/course/mates', '/course/opening'])
   })
 
   it('counts only lessons that really exist', () => {
-    expect(totalCurriculumLessons).toBe(foundationLessons.length + mateLessons.length)
-    expect(totalCurriculumLessons).toBe(18)
+    expect(totalCurriculumLessons).toBe(foundationLessons.length + mateLessons.length + openingLessons.length)
+    expect(totalCurriculumLessons).toBe(30)
     expect(curriculumStages[0].lessons).toEqual(foundationLessons.map((lesson) => lesson.title))
     expect(curriculumStages[1].lessons).toEqual(mateLessons.map((lesson) => lesson.title))
+    expect(curriculumStages[3].lessons).toEqual(openingLessons.map((lesson) => lesson.title))
   })
 
   it('writes every stage in Chinese and English', () => {
@@ -47,7 +49,7 @@ describe('courses hub', () => {
   })
 
   it('contains no xiangqi vocabulary anywhere in the course text', () => {
-    const text = JSON.stringify([curriculumStages, foundationLessons, mateLessons, mateExamples, mateTransferExamples, ...languages.map(({ code }) => courseMessages(code))])
+    const text = JSON.stringify([curriculumStages, foundationLessons, mateLessons, mateExamples, mateTransferExamples, openingLessons, ...languages.map(({ code }) => courseMessages(code))])
     expect(text.match(xiangqi)?.[0] ?? null).toBeNull()
   })
 })

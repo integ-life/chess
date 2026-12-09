@@ -1,8 +1,7 @@
 import { fromFEN } from '../chess/fen'
 import { applyMove, gameStatus, legalMoves } from '../chess/movegen'
 import { moveFromSAN, moveToSAN } from '../chess/san'
-import type { Move, PieceType, Position } from '../chess/types'
-import { fileOf, rankOf } from '../chess/types'
+import type { Move, Position } from '../chess/types'
 
 /** Course prose is authored in Chinese and English; every other locale falls back to English. */
 export interface Bilingual { zh: string; en: string }
@@ -95,58 +94,4 @@ export function formatLine(start: Position, sans: string[]): string {
     white = !white
   })
   return parts.join(' ')
-}
-
-// ---------------------------------------------------------------------------------------------
-// Legacy types and helpers. The opening course (opening/course.ts) and the tracks that are not
-// rebuilt yet still import them; they are chess-correct (8×8 squares, chess piece names).
-
-export interface CourseLineExample {
-  id: string
-  title: string
-  result: string
-  initialFen: string
-  moves: string[]
-  fullMoves?: string[]
-  sourceName: string
-  sourceUrl: string
-}
-
-export interface PatternLesson {
-  id: string
-  title: string
-  summary: string
-  transferNote?: string
-  defenseNote?: string
-  deliverable?: string[]
-  reviewPrompts: string[]
-  explanation: { title: string; body: string }[]
-  pattern: string[]
-  steps: { purpose: string; alternative: string }[]
-  quiz: { prompt: string; choices: { text: string; correct?: boolean; feedback: string }[] }
-}
-
-const pieceNames: Record<PieceType, string> = { k: '王', a: '后', r: '车', e: '象', h: '马', p: '兵', c: '后' }
-const squareName = (square: number) => `${String.fromCharCode(97 + fileOf(square))}${rankOf(square) + 1}`
-const boardArea = (square: number) => fileOf(square) < 3 ? '后翼' : fileOf(square) > 4 ? '王翼' : '中心'
-
-export const coursePieceName = (piece: PieceType) => pieceNames[piece]
-
-/** One Chinese sentence describing a move in chess terms (used by the opening course). */
-export function describeCourseMove(position: Position, move: Move): string {
-  const piece = position.board[move.from]
-  if (!piece) return '这步改变了走子顺序，但起点上没有棋子'
-  const target = position.board[move.to]
-  const action = {
-    h: '改变它控制的格子',
-    r: '把车转到新的直线或横线上',
-    p: '改变兵形和中心空间',
-    e: '换到另一条斜线',
-    a: '让后换到新的线路',
-    c: '让后换到新的线路',
-    k: '改变王的位置和安全',
-  }[piece.type]
-  let san = `${squareName(move.from)}-${squareName(move.to)}`
-  try { san = moveToSAN(position, move) } catch { /* keep the square pair */ }
-  return `${san}：${pieceNames[piece.type]}从 ${squareName(move.from)} 走到 ${squareName(move.to)}（${boardArea(move.to)}），${action}${target ? `，并吃掉对方的${pieceNames[target.type]}` : ''}；走完后还要检查己方王的安全和对手最强的回应`
 }

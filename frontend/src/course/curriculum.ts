@@ -1,5 +1,6 @@
 import { foundationLessons } from './foundation'
 import { mateLessons } from './mates'
+import { openingLessons } from '../opening/course'
 import type { Bilingual } from './pattern'
 
 export interface CurriculumStage {
@@ -37,13 +38,10 @@ export const curriculumStages: CurriculumStage[] = [
     ],
   },
   {
-    id: 'opening', number: 4,
+    id: 'opening', number: 4, path: '/course/opening',
     title: { zh: '开局', en: 'Openings' }, level: { zh: '体系建立', en: 'Building a repertoire' },
-    summary: { zh: '理解主要开局的想法，而不只是背着法。', en: 'The ideas behind the main openings, not just the moves.' },
-    lessons: [
-      { zh: '开局原则：意大利开局', en: 'Opening principles: the Italian Game' }, { zh: '西班牙开局', en: 'The Ruy Lopez' }, { zh: '西西里防御', en: 'The Sicilian Defence' },
-      { zh: '法兰西防御与卡罗-康防御', en: 'The French and Caro-Kann' }, { zh: '后翼弃兵', en: 'The Queen\'s Gambit' }, { zh: '印度防御体系', en: 'The Indian defences' },
-    ],
+    summary: { zh: '十二种常见开局的想法和典型计划：亲手走一遍主线，再学会抓住最常见的陷阱。', en: 'The ideas and typical plans of twelve common openings: play each main line yourself, then learn to punish the most common traps.' },
+    lessons: openingLessons.map((lesson) => lesson.title),
   },
   {
     id: 'middlegame-evaluation', number: 5,

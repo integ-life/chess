@@ -2365,6 +2365,10 @@ span.opening-chip { cursor: default; }
 .opening-card__label { font-weight: 700; }
 .opening-card__exit { color: #57534e; }
 .opening-card__alts { display: block; }
+.opening-card__lesson { margin-top: 6px; }
+.opening-card__lesson a { color: var(--app-accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.opening-course__book { margin: 0 0 0.75rem; color: var(--app-muted); font-size: 0.85rem; }
+.opening-course__book b { margin-right: 0.35rem; color: var(--app-ink); font-family: ui-monospace, monospace; }
 .opening-exit-hint { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #a8a29e; border-radius: 4px; background: #fafaf9; color: #44403c; font-size: 13px; line-height: 1.45; }
 .move-exit { position: relative; box-shadow: inset 2px 0 0 #a8a29e; }
 .move-exit-label { display: block; font: 600 10px/1.1 system-ui, sans-serif; color: #78716c; letter-spacing: .02em; }

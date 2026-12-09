@@ -332,7 +332,7 @@ export default function ViewerPage() {
         <div className="rounded-lg border border-amber-200 bg-white p-4">
           <div className="moves-header">
             <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
-            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} onJumpToExit={setStep} />
+            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} onJumpToExit={setStep} lessonLink />
           </div>
           <MoveList moves={sans} current={step} onSelect={setStep} exitPly={chip ? exitPly : null} />
         </div>

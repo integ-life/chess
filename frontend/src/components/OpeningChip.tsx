@@ -3,6 +3,9 @@
 // expansion. Tap (elsewhere) expands the description, the plan and, at the move that left book in a
 // finished game or review, the book moves.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { courseMessages } from '../courseI18n'
+import { openingLessonFor, openingLessonPath } from '../opening/lessonMap'
 import type { ChipState } from '../opening/chipState'
 import { fillMessage, type PlayText } from '../playI18n'
 import type { Locale } from '../i18n'
@@ -16,9 +19,11 @@ interface Props {
   alternatives?: string[]
   /** review: tapping the out-of-book chip also jumps to the exit move */
   onJumpToExit?: (ply: number) => void
+  /** review and analysis: link the expanded card to the opening-course lesson for this opening */
+  lessonLink?: boolean
 }
 
-export default function OpeningChip({ state, text, locale, alternatives = [], onJumpToExit }: Props) {
+export default function OpeningChip({ state, text, locale, alternatives = [], onJumpToExit, lessonLink = false }: Props) {
   const [open, setOpen] = useState(false)
   if (!state) return null
   const zh = locale === 'zh-CN'
@@ -29,6 +34,7 @@ export default function OpeningChip({ state, text, locale, alternatives = [], on
   const blurb = zh ? state.info.blurbZh ?? state.info.blurbEn : state.info.blurbEn
   const plan = (zh ? state.info.planZh ?? state.info.planEn : state.info.planEn) ?? []
   const expandable = !state.nameOnly
+  const lesson = lessonLink ? openingLessonFor(state.info.nameEn) : null
   const chip = (
     <span className="opening-chip__text" key={label}>
       {state.code && state.inBook && <b className="opening-chip__code">{state.code}</b>}
@@ -74,6 +80,7 @@ export default function OpeningChip({ state, text, locale, alternatives = [], on
               {alternatives.length > 0 && <span className="opening-card__alts">{fillMessage(text.openingExitHint, { moves: alternatives.join(', ') })}</span>}
             </p>
           )}
+          {lesson && <p className="opening-card__lesson"><Link to={openingLessonPath(lesson)}>{courseMessages(locale).learnThisOpening}</Link></p>}
         </div>
       )}
     </div>
