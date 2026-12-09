@@ -26,6 +26,11 @@ export const LAB_FIXTURES: LabFixture[] = [
   { id: 'unnamed', fen: '7k/6p1/8/8/2B5/8/4Q3/K7 w - - 0 1', finalMove: 'e2h5', expect: 'checkmate', pattern: null,
     loser: { fen: '7k/p5p1/8/8/2B5/8/4Q3/K7 b - - 0 1', playerMove: 'a7a6' } },
   { id: 'stalemate', fen: '7k/8/5QK1/8/8/8/8/8 w - - 0 1', finalMove: 'f6f7', expect: 'stalemate', pattern: null },
+  // the last move of four Mates lessons (course/mates-examples.json), for the card → lesson link
+  { id: 'hook', fen: '1R6/4kp2/1p3N2/p2PP2p/8/8/5PPP/6K1 w - - 0 2', finalMove: 'b8e8', expect: 'checkmate', pattern: 'hook' },
+  { id: 'morphy', fen: '7k/pp1b1p1p/5p2/8/8/8/PB6/2K3R1 w - - 0 2', finalMove: 'b2f6', expect: 'checkmate', pattern: 'morphy' },
+  { id: 'epaulette', fen: '3rkr2/6pp/p1N5/4P3/8/7Q/PPP3PP/5RK1 w - - 0 2', finalMove: 'h3e6', expect: 'checkmate', pattern: 'epaulette' },
+  { id: 'dovetail', fen: '2r1rb2/1Nn1kp1p/6p1/1B6/8/8/5PPQ/6K1 w - - 0 2', finalMove: 'h2d6', expect: 'checkmate', pattern: 'dovetail' },
 ]
 
 /**
