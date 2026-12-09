@@ -16,7 +16,20 @@ export function reviewDates(plannedAt: number) {
   })
 }
 
-export default function SpacedReviewCard({ lessonKey, prompts, ready, readyHint }: { lessonKey: string; prompts: readonly string[]; ready: boolean; readyHint: string }) {
+/** Optional localized labels (courseI18n.ts CourseMessages has these keys); the defaults are the original Chinese. */
+export interface SpacedReviewLabels {
+  reviewEyebrow: string; reviewTitle: string; reviewIntro: string; reviewLoading: string
+  reviewToday: string; reviewNextDay: string; reviewWeek: string
+  reviewAllDone: string; reviewSynced: string; reviewSchedule: string
+}
+
+const zhLabels: SpacedReviewLabels = {
+  reviewEyebrow: '延迟复习', reviewTitle: '今天理解，明天还能独立做出', reviewIntro: '不要重读全文，先完成下面的主动回忆：', reviewLoading: '正在读取学习进度…',
+  reviewToday: '本课完成', reviewNextDay: '次日复习', reviewWeek: '七日复习',
+  reviewAllDone: '本轮复习完成。进度已纳入账号同步；实战遇到相同结构时，可以再回来更新批注。', reviewSynced: '进度会随账号同步；离线时也可继续完成，联网后自动合并。', reviewSchedule: '完成本课并安排复习',
+}
+
+export default function SpacedReviewCard({ lessonKey, prompts, ready, readyHint, labels = zhLabels, locale = 'zh-CN' }: { lessonKey: string; prompts: readonly string[]; ready: boolean; readyHint: string; labels?: SpacedReviewLabels; locale?: string }) {
   const headingId = useId()
   const syncVersion = useSyncStore((state) => state.syncVersion)
   const [progress, setProgress] = useState<ReviewProgress | null>(null)
@@ -49,14 +62,14 @@ export default function SpacedReviewCard({ lessonKey, prompts, ready, readyHint 
   }
 
   const dates = progress ? reviewDates(progress.plannedAt) : []
-  const labels = ['本课完成', '次日复习', '七日复习']
+  const steps = [labels.reviewToday, labels.reviewNextDay, labels.reviewWeek]
 
   return <section className="course-review" aria-labelledby={headingId}>
-    <div><p className="opening-course__eyebrow">延迟复习</p><h3 id={headingId}>今天理解，明天还能独立做出</h3><p>不要重读全文，先完成下面的主动回忆：</p></div>
+    <div><p className="opening-course__eyebrow">{labels.reviewEyebrow}</p><h3 id={headingId}>{labels.reviewTitle}</h3><p>{labels.reviewIntro}</p></div>
     <ul>{prompts.map((prompt) => <li key={prompt}>{prompt}</li>)}</ul>
-    {!loaded ? <button className="course-review__schedule" disabled type="button">正在读取学习进度…</button> : progress ? <>
-      <div className="course-review__checks">{labels.map((label, index) => <label key={label}><input checked={progress.done[index]} onChange={() => toggle(index)} type="checkbox" /><span><strong>{label}</strong><small>{new Date(dates[index]).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })}</small></span></label>)}</div>
-      <p className="course-review__status">{progress.done.every(Boolean) ? '本轮复习完成。进度已纳入账号同步；实战遇到相同结构时，可以再回来更新批注。' : '进度会随账号同步；离线时也可继续完成，联网后自动合并。'}</p>
-    </> : <button className="course-review__schedule" disabled={!ready} onClick={schedule} type="button">{ready ? '完成本课并安排复习' : readyHint}</button>}
+    {!loaded ? <button className="course-review__schedule" disabled type="button">{labels.reviewLoading}</button> : progress ? <>
+      <div className="course-review__checks">{steps.map((label, index) => <label key={label}><input checked={progress.done[index]} onChange={() => toggle(index)} type="checkbox" /><span><strong>{label}</strong><small>{new Date(dates[index]).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}</small></span></label>)}</div>
+      <p className="course-review__status">{progress.done.every(Boolean) ? labels.reviewAllDone : labels.reviewSynced}</p>
+    </> : <button className="course-review__schedule" disabled={!ready} onClick={schedule} type="button">{ready ? labels.reviewSchedule : readyHint}</button>}
   </section>
 }

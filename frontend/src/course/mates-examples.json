@@ -1,152 +1,181 @@
 {
-  "flying-general": {
-    "id": "7185db3fac0d41b9432d2bedfd6e6f0a3780c623a1ffc80b39e48cd375464510",
-    "title": "019-对面笑-揭晓",
-    "result": "*",
-    "initialFen": "3aka3/9/4b4/9/9/4R1R2/9/9/3r5/2rAK4 w - - 0 1",
-    "moves": [
-      "e4e7",
-      "d9e8",
-      "e7e8",
-      "f9e8",
-      "g4g9"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/019-%E5%AF%B9%E9%9D%A2%E7%AC%91-%E6%8F%AD%E6%99%93"
+  "kq-mate": {
+    "id": "kq-mate-main",
+    "title": { "zh": "王后杀单王：先封线，再请王上来", "en": "King and queen: cut the king off, then bring your king" },
+    "fen": "1k6/8/8/2K5/8/8/8/7Q w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，每一步都用走法生成器验证为最快将死。", "en": "Constructed for this lesson; every move is checked by the move generator as a fastest mate." },
+    "steps": [
+      { "san": "Qh7", "solve": true, "also": ["Kc6", "Kb6"],
+        "why": { "zh": "后占住第七横线，黑王从此只能在第八横线上左右走。先封线，不急着将军。", "en": "The queen takes the whole seventh rank, so the black king is stuck on the back rank. Cut the king off first; do not hurry to give check." } },
+      { "san": "Ka8", "solve": false,
+        "why": { "zh": "黑王只能沿底线移动。", "en": "The king can only move along the back rank." } },
+      { "san": "Kb6", "solve": true, "also": ["Kc6"],
+        "traps": [ { "san": "Qc7", "note": { "zh": "Qc7 之后黑方没有被将军，却一步合法着也没有：这是逼和，到手的胜利变成和棋。", "en": "After Qc7 Black is not in check but has no legal move: stalemate, and the win becomes a draw." } } ],
+        "why": { "zh": "后一个人将不死，要让王走上来保护将死的那一格。Kb6 守住 b7，同时只给黑王留下一步。", "en": "The queen cannot mate alone; your king has to come up and guard the mating square. Kb6 covers b7 and still leaves Black one move, so it is not stalemate." } },
+      { "san": "Kb8", "solve": false,
+        "why": { "zh": "黑方唯一的合法着。", "en": "Black's only legal move." } },
+      { "san": "Qb7#", "solve": true, "also": ["Qh8#", "Qg8#"],
+        "why": { "zh": "后贴着黑王将军，王在 b6 保护它；底线和第七横线上的格子全部被控制。", "en": "The queen checks right next to the king, protected by the king on b6, and every square on the back two ranks is covered." } }
+    ]
   },
-  "double-rook": {
-    "id": "a9ace6afaf090729bece9a74025f02dc0c6aed92369ef581fbf8ff401600b4cd",
-    "title": "双车错-01-1",
-    "result": "1-0",
-    "initialFen": "7R1/3ka4/b7b/9/9/9/9/4B1n2/3rA1r2/1RB1KA3 w - - 0 1",
-    "moves": [
-      "b0b8",
-      "d8d7",
-      "h9h7",
-      "e8f7",
-      "h7f7"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%9F%BA%E6%9C%AC%E6%9D%80%E6%B3%95/%E5%8F%8C%E8%BD%A6%E9%94%99-01-1"
+  "kr-box": {
+    "id": "kr-box-main",
+    "title": { "zh": "王车杀单王：对王，然后沿底线将死", "en": "King and rook: take the opposition, then mate on the edge" },
+    "fen": "1k6/8/8/K7/8/8/8/7R w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，每一步都用走法生成器验证为最快将死。", "en": "Constructed for this lesson; every move is checked by the move generator as a fastest mate." },
+    "steps": [
+      { "san": "Kb6", "solve": true,
+        "why": { "zh": "白王走到黑王正前方隔一格（对王），控制 a7、b7、c7。车只有在王的配合下才能将死。", "en": "Your king stands directly in front of the black king, one square apart (the opposition), and takes a7, b7 and c7. The rook can only mate with the king's help." } },
+      { "san": "Kc8", "solve": false,
+        "why": { "zh": "黑王想逃离对王。若走 Ka8，白方立刻 Rh8#。", "en": "Black tries to leave the opposition. After Ka8 instead, Rh8# mates at once." } },
+      { "san": "Rd1", "solve": true,
+        "why": { "zh": "车封住 d 线，黑王不能再往右跑，只剩 b8 一格。", "en": "The rook closes the d-file. The king cannot run to the right any more; b8 is its only square." } },
+      { "san": "Kb8", "solve": false,
+        "why": { "zh": "黑方唯一的合法着，又回到白王对面。", "en": "Black's only legal move, back in front of your king." } },
+      { "san": "Rd8#", "solve": true,
+        "why": { "zh": "车沿底线将军，第七横线由白王控制，黑王无处可去。", "en": "The rook checks along the back rank and your king covers the seventh rank, so the king has no square left." } }
+    ]
   },
-  "double-cannon": {
-    "id": "1c29c5f9927815795acd925d7f0d690cb83e6857cad5fa54de5e227731a44b7a",
-    "title": "013-双重炮-揭晓",
-    "result": "*",
-    "initialFen": "3k1ab2/2R6/b2a5/8C/9/9/9/4C4/5r1c1/4K3c w - - 0 1",
-    "moves": [
-      "c8d8",
-      "d9d8",
-      "e2d2",
-      "d7e8",
-      "i6d6"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/013-%E5%8F%8C%E9%87%8D%E7%82%AE-%E6%8F%AD%E6%99%93"
+  "ladder": {
+    "id": "ladder-main",
+    "title": { "zh": "双车杀：两车轮流将军，一层层往下压", "en": "Two-rook ladder: alternate checks, one rank at a time" },
+    "fen": "8/8/6k1/1R6/8/8/8/R6K w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，每一步都用走法生成器验证为唯一最快将死。", "en": "Constructed for this lesson; the generator checks every move as the only fastest mate." },
+    "steps": [
+      { "san": "Ra6+", "solve": true,
+        "why": { "zh": "b5 车已经封住第五横线，a 车在第六横线将军，黑王只能退到第七横线。", "en": "The b5 rook already holds the fifth rank; the a-rook checks on the sixth, so the king must step back to the seventh." } },
+      { "san": "Kf7", "solve": false,
+        "why": { "zh": "黑王被迫后退。", "en": "The king is forced back." } },
+      { "san": "Rb7+", "solve": true,
+        "why": { "zh": "另一只车接力，在第七横线将军，第六横线仍由 a6 车守住。车要离王远一些，免得被王吃掉。", "en": "The other rook takes over with check on the seventh while the a6 rook still holds the sixth. Keep the rooks far from the king so it cannot take them." } },
+      { "san": "Ke8", "solve": false,
+        "why": { "zh": "黑王退到底线。", "en": "The king reaches the back rank." } },
+      { "san": "Ra8#", "solve": true,
+        "why": { "zh": "a 车在底线将军，b7 车封住第七横线：将死。", "en": "The a-rook checks on the back rank and the b7 rook seals the seventh: mate." } }
+    ]
+  },
+  "back-rank": {
+    "id": "back-rank-main",
+    "title": { "zh": "底线杀：数一数底线上的进攻子和防守子", "en": "Back-rank mate: count attackers and defenders on the back rank" },
+    "fen": "3rr1k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，每一步都用走法生成器验证为唯一最快将死。", "en": "Constructed for this lesson; the generator checks every move as the only fastest mate." },
+    "steps": [
+      { "san": "Rxe8+", "solve": true,
+        "why": { "zh": "白方两只车压在 e 线，黑方 e8 只有一只车保护。先吃掉 e8 的车，同时将军。", "en": "White has two rooks on the e-file and e8 is defended once. Take on e8 with check." } },
+      { "san": "Rxe8", "solve": false,
+        "why": { "zh": "黑方只能用 d8 车吃回，否则无法解将。", "en": "Black must recapture with the d8 rook; nothing else answers the check." } },
+      { "san": "Rxe8#", "solve": true,
+        "why": { "zh": "第二只车再吃 e8 将军。黑王被自己的 f7、g7、h7 兵挡住，没有一格可逃。", "en": "The second rook takes on e8 with check. The king is walled in by its own pawns on f7, g7 and h7." } }
+    ]
+  },
+  "scholars": {
+    "id": "scholars-main",
+    "title": { "zh": "四步杀：后和象一起攻击 f7", "en": "Scholar's Mate: queen and bishop against f7" },
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "开局陷阱的标准着法，由走法生成器逐步重放。", "en": "The standard trap move order, replayed move by move by the move generator." },
+    "steps": [
+      { "san": "e4", "solve": false, "why": { "zh": "白兵进两格，打开后和白格象的线路。", "en": "The pawn opens lines for the queen and the light-squared bishop." } },
+      { "san": "e5", "solve": false, "why": { "zh": "黑方同样占中心。", "en": "Black also claims the centre." } },
+      { "san": "Bc4", "solve": false, "why": { "zh": "象瞄准 f7。f7 开局时只有黑王保护，是黑方最弱的一格。", "en": "The bishop aims at f7, which at the start is protected only by the king: Black's weakest square." } },
+      { "san": "Nc6", "solve": false, "why": { "zh": "黑方正常出子，但没有注意 f7。", "en": "A normal developing move, but Black ignores f7." } },
+      { "san": "Qh5", "solve": false, "why": { "zh": "后也瞄准 f7，同时攻击 e5 兵。现在 f7 被攻击两次，只被保护一次。", "en": "The queen joins the attack on f7 and also hits e5. Now f7 is attacked twice and defended once." } },
+      { "san": "Nf6", "solve": false, "why": { "zh": "黑方攻击后，却没有保护 f7。正确的防守是 g6 或 Qe7。", "en": "Black attacks the queen but leaves f7 unguarded. g6 or Qe7 would have defended." } },
+      { "san": "Qxf7#", "solve": true,
+        "why": { "zh": "后吃 f7 将军，象在 c4 保护它，黑王不能吃后，也没有空格可走。", "en": "The queen takes f7 with check, protected by the bishop on c4. The king cannot take it and has no free square." } }
+    ]
   },
   "smothered": {
-    "id": "1bcb70ecdcdc901209a5bfed00869db9f1fbe52b1dd19e5d97fbdde286cbcb72",
-    "title": "017-闷宫炮-揭晓",
-    "result": "*",
-    "initialFen": "5a3/1r2ak3/9/9/9/2P1R4/9/9/3pA4/c1pAKC3 w - - 0 1",
-    "moves": [
-      "e1f2",
-      "e8f7",
-      "e4e8",
-      "b8e8",
-      "f2e1"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/017-%E9%97%B7%E5%AE%AB%E7%82%AE-%E6%8F%AD%E6%99%93"
+    "id": "smothered-main",
+    "title": { "zh": "闷杀（菲利多尔的遗产）：双将、弃后、马将死", "en": "Smothered mate (Philidor's Legacy): double check, queen sacrifice, knight mate" },
+    "fen": "5rk1/5Npp/8/8/2Q5/8/6PP/6K1 w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造的经典结构，每一步都用走法生成器验证为唯一最快将死。", "en": "A constructed version of the classic pattern; the generator checks every move as the only fastest mate." },
+    "steps": [
+      { "san": "Nh6+", "solve": true,
+        "why": { "zh": "马跳开的同时，c4 后沿斜线将军：这是双将。双将只能靠走王来应对。", "en": "As the knight jumps away, the c4 queen also gives check along the diagonal: a double check. The only answer to a double check is a king move." } },
+      { "san": "Kh8", "solve": false,
+        "why": { "zh": "f8 有自己的车，f7 被后控制，黑王只能躲进角落。", "en": "f8 holds Black's own rook and f7 is covered by the queen, so the king has to go into the corner." } },
+      { "san": "Qg8+", "solve": true,
+        "why": { "zh": "弃后！马在 h6 保护 g8，所以黑王不能吃后，只能用车吃。", "en": "A queen sacrifice. The h6 knight guards g8, so the king cannot take; only the rook can." } },
+      { "san": "Rxg8", "solve": false,
+        "why": { "zh": "黑方被迫用车吃后，车正好堵住了王的最后一格。", "en": "Black has to take with the rook, and the rook now blocks the king's last square." } },
+      { "san": "Nf7#", "solve": true,
+        "why": { "zh": "马将军。黑王四周全是自己的子（g8 车、g7 和 h7 兵），无路可走。", "en": "Knight check. Every square around the king holds its own pieces (rook g8, pawns g7 and h7), so it is mate." } }
+    ]
   },
-  "reclining-horse": {
-    "id": "3653a6bb58fb89d0e76e50acdff435f8f61dec92e79dea40e0b094e82d64baad",
-    "title": "003-卧槽马-揭晓",
-    "result": "*",
-    "initialFen": "2baka3/9/4b2RN/9/9/9/9/7C1/2p1p4/3K1C2r w - - 0 1",
-    "moves": [
-      "h7e7",
-      "c9e7",
-      "i7g8",
-      "e9e8",
-      "h2h8"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/003-%E5%8D%A7%E6%A7%BD%E9%A9%AC-%E6%8F%AD%E6%99%93"
+  "arabian": {
+    "id": "arabian-main",
+    "title": { "zh": "阿拉伯杀：车贴身将军，马保护车", "en": "Arabian mate: rook checks next to the king, knight protects it" },
+    "fen": "7k/R7/5N2/8/8/8/8/6K1 w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，用走法生成器验证为唯一的一步杀。", "en": "Constructed for this lesson; the generator checks it as the only mate in one." },
+    "steps": [
+      { "san": "Rh7#", "solve": true,
+        "why": { "zh": "车在 h7 贴着角落的王将军。f6 马一身两用：保护 h7 的车，并控制 g8。g7 在车的横线上，也去不了。", "en": "The rook checks from h7, right next to the cornered king. The f6 knight does two jobs: it protects the rook and covers g8. g7 is on the rook's rank." } }
+    ]
   },
-  "corner-horse": {
-    "id": "53ca334186e9c54eace31cd30985cf42d73ca8bc17397c949b12d213c69b1a24",
-    "title": "007-挂角马-揭晓",
-    "result": "*",
-    "initialFen": "3k5/5R3/4RN3/9/9/9/9/4B4/2nr1rn2/4K4 w - - 0 1",
-    "moves": [
-      "f8f9",
-      "d9d8",
-      "f9d9",
-      "d8d9",
-      "e7e9"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/007-%E6%8C%82%E8%A7%92%E9%A9%AC-%E6%8F%AD%E6%99%93"
+  "anastasia": {
+    "id": "anastasia-main",
+    "title": { "zh": "安娜斯塔西娅杀：马封两格，弃后打开 h 线", "en": "Anastasia's mate: the knight takes two squares, a queen sacrifice opens the h-file" },
+    "fen": "5rk1/3n1ppp/8/3N4/7Q/4R3/8/6K1 w - - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造，每一步都用走法生成器验证为唯一最快将死。", "en": "Constructed for this lesson; the generator checks every move as the only fastest mate." },
+    "steps": [
+      { "san": "Ne7+", "solve": true,
+        "why": { "zh": "马将军并占据 e7，从这里控制 g8 和 g6。黑王只能走进 h 线的角落。", "en": "The knight checks from e7, where it covers g8 and g6. The king has to go into the corner on the h-file." } },
+      { "san": "Kh8", "solve": false,
+        "why": { "zh": "唯一的合法着。", "en": "The only legal move." } },
+      { "san": "Qxh7+", "solve": true,
+        "why": { "zh": "弃后吃 h7 兵，把黑王拉到 h7，同时清空 h 线。", "en": "The queen takes h7 as a sacrifice, pulling the king to h7 and clearing the h-file." } },
+      { "san": "Kxh7", "solve": false,
+        "why": { "zh": "黑王必须吃后。", "en": "The king must take the queen." } },
+      { "san": "Rh3#", "solve": true,
+        "why": { "zh": "车沿 h 线将军。g8、g6 被马控制，g7 是自己的兵：将死。", "en": "The rook checks down the h-file. The knight covers g8 and g6, and g7 holds Black's own pawn: mate." } }
+    ]
   },
-  "horse-cannon": {
-    "id": "c40ff71574be33cbadaacb43ddaacff113497e6edf67e1bddfae72e66f7f30c1",
-    "title": "011-马后炮-揭晓",
-    "result": "*",
-    "initialFen": "3akab2/9/c3b4/5N3/9/5R3/9/4BC3/2nr5/4KA3 w - - 0 1",
-    "moves": [
-      "f6g8",
-      "e9e8",
-      "f4f8",
-      "e8f8",
-      "g8f6"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/011-%E9%A9%AC%E5%90%8E%E7%82%AE-%E6%8F%AD%E6%99%93"
+  "boden": {
+    "id": "boden-main",
+    "title": { "zh": "博登杀：弃后，两只象交叉将死", "en": "Boden's mate: a queen sacrifice and two crossing bishops" },
+    "fen": "2kr4/pp1n1ppp/2n5/8/5B2/5Q2/PPP2PPP/4KB1R w K - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "为本课构造的经典结构，每一步都用走法生成器验证为唯一最快将死。", "en": "A constructed version of the classic pattern; the generator checks every move as the only fastest mate." },
+    "steps": [
+      { "san": "Qxc6+", "solve": true,
+        "why": { "zh": "后吃 c6 马并将军。黑方只能用 b7 兵吃回，b7 这一格因此空了出来。", "en": "The queen takes the c6 knight with check. Black can only recapture with the b7 pawn, which empties b7." } },
+      { "san": "bxc6", "solve": false,
+        "why": { "zh": "唯一的应将。", "en": "The only way out of check." } },
+      { "san": "Ba6#", "solve": true,
+        "why": { "zh": "a6 象经过 b7 将军；f4 象控制 b8 和 c7；d7、d8 被自己的子堵住。两条斜线交叉成一个“X”。", "en": "The a6 bishop checks through b7, the f4 bishop covers b8 and c7, and d7 and d8 are blocked by Black's own pieces. The two diagonals cross like an X." } }
+    ]
   },
-  "iron-gate": {
-    "id": "3e37e6606c98287777d654d43184f52fd82413df160217c3e97c7986a1defbbe",
-    "title": "铁门栓-02-1",
-    "result": "1-0",
-    "initialFen": "r3ka3/2P1a4/b3b4/4C4/9/3R5/7c1/4p4/4A4/3K1A3 w - - 0 1",
-    "moves": [
-      "c8d8",
-      "a9b9",
-      "d8d9",
-      "b9d9",
-      "d4d9"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%9F%BA%E6%9C%AC%E6%9D%80%E6%B3%95/%E9%93%81%E9%97%A8%E6%A0%93-02-1"
-  },
-  "bold-heart": {
-    "id": "690eaae3602ea04c7f95979468347ae88914c4246beb4f53d558caf5577357dd",
-    "title": "039-大胆穿心-揭晓",
-    "result": "*",
-    "initialFen": "4ka3/4a2R1/4b4/4p1C2/9/6R2/9/4C4/rcn1A4/3K1A3 w - - 0 1",
-    "moves": [
-      "g6g9",
-      "e7g9",
-      "h8e8",
-      "f9e8",
-      "g4g9"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%AE%9E%E6%AE%8B%E5%A2%9E%E8%AE%A2/039-%E5%A4%A7%E8%83%86%E7%A9%BF%E5%BF%83-%E6%8F%AD%E6%99%93"
-  },
-  "stalemate": {
-    "id": "6b80cd19952511869b2986d8c2f16b8d8a6f4e30239685b6922f0699bb807e00",
-    "title": "困毙-01-1",
-    "result": "1-0",
-    "initialFen": "3ar4/4a4/1N3k1P1/9/9/9/9/9/9/4K4 w - - 0 1",
-    "moves": [
-      "h7g7",
-      "f7f8",
-      "g7g8",
-      "f8f9",
-      "b7d8"
-    ],
-    "sourceName": "Vietcotuong Community Database",
-    "sourceUrl": "https://github.com/chasoft/community-xiangqi-games-database/blob/main/data/end-games/%E5%9F%BA%E6%9C%AC%E6%9D%80%E6%B3%95/%E5%9B%B0%E6%AF%99-01-1"
+  "legal": {
+    "id": "legal-main",
+    "title": { "zh": "莱加尔杀：假装丢后，马和象将死", "en": "Légal's mate: give up the queen, mate with knights and bishop" },
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "source": "constructed",
+    "sourceNote": { "zh": "流传两百多年的开局陷阱，着法由走法生成器逐步重放。", "en": "An opening trap known for more than two centuries, replayed move by move by the move generator." },
+    "steps": [
+      { "san": "e4", "solve": false, "why": { "zh": "开局占中心。", "en": "The game opens in the centre." } },
+      { "san": "e5", "solve": false, "why": { "zh": "黑方同样占中心。", "en": "Black replies in the centre." } },
+      { "san": "Nf3", "solve": false, "why": { "zh": "马出动并攻击 e5。", "en": "The knight develops and attacks e5." } },
+      { "san": "d6", "solve": false, "why": { "zh": "黑方用兵保护 e5（菲利多尔防御）。", "en": "Black protects e5 with a pawn (the Philidor Defence)." } },
+      { "san": "Bc4", "solve": false, "why": { "zh": "象瞄准 f7。", "en": "The bishop aims at f7." } },
+      { "san": "Bg4", "solve": false, "why": { "zh": "黑象牵制 f3 马：马一走，白后就会被吃。", "en": "The bishop pins the f3 knight: if the knight moves, the white queen hangs." } },
+      { "san": "Nc3", "solve": false, "why": { "zh": "白方继续出子。", "en": "White keeps developing." } },
+      { "san": "g6", "solve": false, "why": { "zh": "一步慢棋，黑方没有察觉危险。", "en": "A slow move; Black does not see the danger." } },
+      { "san": "Nxe5", "solve": false, "why": { "zh": "马吃 e5，看起来白白送后。其实是陷阱：黑方吃后就会被将死。", "en": "The knight takes e5 and seems to give away the queen. It is a trap: taking the queen loses to mate." } },
+      { "san": "Bxd1", "solve": false, "why": { "zh": "黑方贪吃了后。正确的是 dxe5，只少一个兵。", "en": "Black grabs the queen. dxe5 was correct, losing only a pawn." } },
+      { "san": "Bxf7+", "solve": true,
+        "why": { "zh": "象吃 f7 将军，e5 马保护它。黑王只能走 e7。", "en": "The bishop takes f7 with check, protected by the e5 knight. The king can only go to e7." } },
+      { "san": "Ke7", "solve": false,
+        "why": { "zh": "唯一的合法着。", "en": "The only legal move." } },
+      { "san": "Nd5#", "solve": true,
+        "why": { "zh": "另一匹马将军。d7 被 e5 马控制，e6 和 e8 被 f7 象控制，f6 被 d5 马控制，f7 的象有 e5 马保护，d6、d8、f8 都是黑方自己的子。", "en": "The other knight checks. d7 is covered by the e5 knight, e6 and e8 by the f7 bishop and f6 by the d5 knight; the f7 bishop is protected by the e5 knight, and d6, d8 and f8 hold Black's own pieces." } }
+    ]
   }
 }

@@ -1,153 +1,179 @@
+// Line-drill course page (the Mates track): explanation, a step-by-step drill where the learner finds
+// every attacking move (on the board or from three choices), a concept check, a transfer position and
+// spaced review. Every line is replayed through the move generator (course/mates.test.ts).
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { courseMoveOptions, describeCourseMove } from '../course/pattern'
-import type { CourseLineExample, PatternLesson } from '../course/pattern'
-import { fromFEN, toFEN } from '../chess/fen'
-import { moveFromICCS, moveToChinese } from '../chess/notation'
-import { makeMove } from '../chess/position'
+import { Link, useSearchParams } from 'react-router-dom'
+import { toFEN } from '../chess/fen'
+import { moveToSAN } from '../chess/san'
 import type { Move, Position } from '../chess/types'
+import { acceptedMoves, buildDrillLine, drillChoices, formatLine, moveKey } from '../course/pattern'
+import type { DrillLine, DrillStep } from '../course/pattern'
+import type { MateLesson, MateLessonId } from '../course/mates'
+import { courseMessages, fill, pick, type CourseMessages } from '../courseI18n'
+import { useI18n, type Locale } from '../i18n'
 import Board from './board/Board'
 import SpacedReviewCard from './SpacedReviewCard'
-import CourseTranslator from './CourseTranslator'
 
-const moveKey = (move: Move) => `${move.from}-${move.to}`
+type Verdict = { kind: 'correct' | 'also' | 'shown' | 'wrong' | 'trap'; san: string; note?: string }
+const isSolved = (verdict: Verdict | null) => verdict !== null && ['correct', 'also', 'shown'].includes(verdict.kind)
 
-function buildLine(initialFen: string, moves: string[]) {
-  const positions = [fromFEN(initialFen)]
-  const parsedMoves = moves.map(moveFromICCS)
-  const labels: string[] = []
-  for (const move of parsedMoves) {
-    const before = positions.at(-1)!
-    labels.push(moveToChinese(before, move))
-    positions.push(makeMove(before, move))
-  }
-  return { positions, moves: parsedMoves, labels }
+function judge(position: Position, step: DrillStep, move: Move, locale: Locale): Verdict {
+  const san = moveToSAN(position, move)
+  const accepted = acceptedMoves(position, step).map(moveKey)
+  if (moveKey(move) === accepted[0]) return { kind: 'correct', san }
+  if (accepted.includes(moveKey(move))) return { kind: 'also', san }
+  const trap = step.traps?.find((item) => item.san === san)
+  return trap ? { kind: 'trap', san, note: pick(trap.note, locale) } : { kind: 'wrong', san }
 }
 
-interface PatternCoursePageProps {
-  lessons: PatternLesson[]
-  examples: Record<string, CourseLineExample>
-  transferExamples?: Record<string, CourseLineExample>
-  stage: string
-  eyebrow: string
-  heroTitle: string
-  heroCopy: string
-  lessonKind: string
-  patternHeading: string
-  sourceSummary: string
-  trainingLabel: string
-  trainingPrompt: string
-  transferPrompt?: string
-  hideCandidates?: boolean
-  completion: (position: Position) => { title: string; body: string; className?: string }
+function VerdictBox({ verdict, step, m, locale }: { verdict: Verdict; step: DrillStep; m: CourseMessages; locale: Locale }) {
+  const good = isSolved(verdict)
+  return (
+    <div className={`opening-course__feedback ${good ? 'is-correct' : 'is-wrong'}`} aria-live="polite">
+      <strong>{verdict.kind === 'shown' ? step.san : verdict.kind === 'correct' ? fill(m.correct, { move: verdict.san }) : verdict.kind === 'also' ? fill(m.alsoCorrect, { move: verdict.san, main: step.san }) : verdict.note ?? fill(m.wrongMove, { move: verdict.san })}</strong>
+      {good && <p>{pick(step.why, locale)}</p>}
+    </div>
+  )
 }
 
-export default function PatternCoursePage({ lessons, examples, transferExamples, stage, eyebrow, heroTitle, heroCopy, lessonKind, patternHeading, sourceSummary, trainingLabel, trainingPrompt, transferPrompt, hideCandidates = false, completion }: PatternCoursePageProps) {
-  const [lessonIndex, setLessonIndex] = useState(0)
+interface Props {
+  lessons: MateLesson[]
+  examples: Record<MateLessonId, DrillLine>
+  transferExamples: Record<MateLessonId, DrillLine>
+  stageNumber: number
+  stageTitle: { zh: string; en: string }
+  heroTitle: { zh: string; en: string }
+  heroCopy: { zh: string; en: string }
+}
+
+export default function PatternCoursePage({ lessons, examples, transferExamples, stageNumber, stageTitle, heroTitle, heroCopy }: Props) {
+  const { locale } = useI18n()
+  const m = courseMessages(locale)
+  const [params, setParams] = useSearchParams()
+  const requested = lessons.findIndex((lesson) => lesson.id === params.get('lesson'))
+  const [lessonIndex, setLessonIndex] = useState(requested >= 0 ? requested : 0)
   const [stepIndex, setStepIndex] = useState(0)
-  const [moveAnswer, setMoveAnswer] = useState<string | null>(null)
+  const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [quizAnswer, setQuizAnswer] = useState<number | null>(null)
-  const [showCandidates, setShowCandidates] = useState(!hideCandidates)
   const [transferRevealed, setTransferRevealed] = useState(false)
-  const [transferAnswer, setTransferAnswer] = useState<string | null>(null)
+  const [transferVerdict, setTransferVerdict] = useState<Verdict | null>(null)
+
   const lesson = lessons[lessonIndex]
   const example = examples[lesson.id]
-  const line = useMemo(() => buildLine(example.initialFen, example.moves), [example])
-  const transferExample = transferExamples?.[lesson.id]
-  const transferLine = useMemo(() => transferExample ? buildLine(transferExample.initialFen, transferExample.moves) : null, [transferExample])
-  const transferPosition = transferLine?.positions[0]
-  const transferMainMove = transferLine?.moves[0]
-  const transferOptions = useMemo(() => transferPosition && transferMainMove ? courseMoveOptions(transferPosition, transferMainMove, lessonIndex + 17) : [], [lessonIndex, transferMainMove, transferPosition])
-  const transferCorrect = transferMainMove && transferAnswer === moveKey(transferMainMove)
+  const transfer = transferExamples[lesson.id]
+  const line = useMemo(() => buildDrillLine(example), [example])
+  const transferLine = useMemo(() => buildDrillLine(transfer), [transfer])
   const position = line.positions[stepIndex]
-  const mainMove = line.moves[stepIndex]
-  const options = useMemo(() => mainMove ? courseMoveOptions(position, mainMove, lessonIndex + stepIndex) : [], [lessonIndex, mainMove, position, stepIndex])
-  const forcedMove = options.length === 1
-  const candidatesHidden = hideCandidates && !forcedMove && !showCandidates
-  const moveCorrect = mainMove && moveAnswer === moveKey(mainMove)
+  const step: DrillStep | undefined = example.steps[stepIndex]
+  const solveSide = line.positions[example.steps.findIndex((item) => item.solve)]?.turn ?? 'r'
+  const sideName = (turn: 'r' | 'b') => (turn === 'r' ? m.white : m.black)
+  const choices = useMemo(() => (step?.solve ? drillChoices(position, step, lessonIndex + stepIndex) : []), [lessonIndex, position, step, stepIndex])
+  const transferStart = transferLine.positions[0]
+  const transferStep = transfer.steps[0]
+  const transferChoices = useMemo(() => drillChoices(transferStart, transferStep, lessonIndex + 7), [lessonIndex, transferStart, transferStep])
+  const stepSolved = isSolved(verdict)
+  const transferSolved = isSolved(transferVerdict)
+  const done = stepIndex === example.steps.length
   const selectedQuiz = quizAnswer === null ? null : lesson.quiz.choices[quizAnswer]
 
   function selectLesson(index: number) {
     setLessonIndex(index)
     setStepIndex(0)
-    setMoveAnswer(null)
+    setVerdict(null)
     setQuizAnswer(null)
-    setShowCandidates(!hideCandidates)
     setTransferRevealed(false)
-    setTransferAnswer(null)
+    setTransferVerdict(null)
+    setParams(index === 0 ? {} : { lesson: lessons[index].id }, { replace: true })
   }
 
-  function selectStep(index: number) {
+  function goTo(index: number) {
     setStepIndex(index)
-    setMoveAnswer(null)
-    setShowCandidates(!hideCandidates)
+    setVerdict(null)
   }
 
-  const result = !mainMove ? completion(position) : null
+  function tryMove(move: Move) {
+    if (!step?.solve || stepSolved) return
+    setVerdict(judge(position, step, move, locale))
+  }
+
+  function tryTransfer(move: Move) {
+    if (transferSolved) return
+    setTransferVerdict(judge(transferStart, transferStep, move, locale))
+  }
+
+  const boardPosition = stepSolved ? line.positions[stepIndex + 1] : position
+  const boardLast = stepSolved ? line.moves[stepIndex] : stepIndex > 0 ? line.moves[stepIndex - 1] : null
+  const transferBoard = transferSolved ? transferLine.positions[1] : transferStart
 
   return (
-    <CourseTranslator>
     <div className="mates-course opening-course">
-      <div className="foundation-course__back"><Link to="/course">← 完整学习路线</Link><span>{stage}</span></div>
+      <div className="foundation-course__back"><Link to="/course">{m.allCourses}</Link><span>{fill(m.stageN, { n: stageNumber })} · {pick(stageTitle, locale)}</span></div>
       <section className="opening-course__hero">
-        <div className="opening-course__hero-copy"><p className="opening-course__eyebrow">{eyebrow}</p><h2>{heroTitle}</h2><p>{heroCopy}</p></div>
-        <dl className="opening-course__facts"><div><dt>课程</dt><dd>{lessons.length}</dd></div><div><dt>课堂着数</dt><dd>{lessons.reduce((sum, item) => sum + examples[item.id].moves.length, 0)} 着</dd></div><div><dt>训练难度</dt><dd>{trainingLabel}</dd></div><div><dt>来源例局</dt><dd>{lessons.length + Object.keys(transferExamples ?? {}).length}</dd></div></dl>
+        <div className="opening-course__hero-copy"><p className="opening-course__eyebrow">{fill(m.lessonsCount, { n: lessons.length })}</p><h2>{pick(heroTitle, locale)}</h2><p>{pick(heroCopy, locale)}</p></div>
       </section>
 
-      <label className="opening-course__mobile-picker"><span>选择课程</span><select value={lessonIndex} onChange={(event) => selectLesson(Number(event.target.value))}>{lessons.map((item, index) => <option key={item.id} value={index}>第 {index + 1} 课 · {item.title}</option>)}</select></label>
+      <label className="opening-course__mobile-picker"><span>{m.chooseLesson}</span><select value={lessonIndex} onChange={(event) => selectLesson(Number(event.target.value))}>{lessons.map((item, index) => <option key={item.id} value={index}>{fill(m.lessonN, { n: index + 1 })} · {pick(item.title, locale)}</option>)}</select></label>
 
       <div className="opening-course__layout">
-        <aside className="opening-course__sidebar" aria-label={`${lessonKind}课程目录`}><p className="opening-course__sidebar-title">{lessonKind} · {lessons.length} 课</p><ol>{lessons.map((item, index) => <li key={item.id}><button aria-current={index === lessonIndex ? 'page' : undefined} className={index === lessonIndex ? 'is-active' : undefined} onClick={() => selectLesson(index)} type="button"><span>{String(index + 1).padStart(2, '0')}</span><span>{item.title}</span></button></li>)}</ol></aside>
+        <aside className="opening-course__sidebar" aria-label={m.contents}><p className="opening-course__sidebar-title">{fill(m.lessonsCount, { n: lessons.length })}</p><ol>{lessons.map((item, index) => <li key={item.id}><button aria-current={index === lessonIndex ? 'page' : undefined} className={index === lessonIndex ? 'is-active' : undefined} onClick={() => selectLesson(index)} type="button"><span>{String(index + 1).padStart(2, '0')}</span><span>{pick(item.title, locale)}</span></button></li>)}</ol></aside>
 
-        <article className="opening-course__lesson">
-          <header className="opening-course__lesson-header"><div><p>第 {lessonIndex + 1} 课 · {lessonKind}</p><h2>{lesson.title}</h2><p>{lesson.summary}</p></div><span className="opening-course__lesson-number">{String(lessonIndex + 1).padStart(2, '0')}</span></header>
+        <article className="opening-course__lesson" data-lesson={lesson.id}>
+          <header className="opening-course__lesson-header"><div><p>{fill(m.lessonN, { n: lessonIndex + 1 })}</p><h2>{pick(lesson.title, locale)}</h2><p>{pick(lesson.summary, locale)}</p></div><span className="opening-course__lesson-number">{String(lessonIndex + 1).padStart(2, '0')}</span></header>
 
-          <section className="foundation-course__lecture">{lesson.explanation.map((section, index) => <section key={section.title}><span>{index + 1}</span><div><h3>{section.title}</h3><p>{section.body}</p></div></section>)}<div className="foundation-course__points"><h3>{patternHeading}</h3><ul>{lesson.pattern.map((point) => <li key={point}>{point}</li>)}</ul></div></section>
+          <section className="foundation-course__lecture">{lesson.explanation.map((section, index) => <section key={section.title.en}><span>{index + 1}</span><div><h3>{pick(section.title, locale)}</h3><p>{pick(section.body, locale)}</p></div></section>)}<div className="foundation-course__points"><h3>{m.patternHeading}</h3><ul>{lesson.pattern.map((point) => <li key={point.en}>{pick(point, locale)}</li>)}</ul></div></section>
 
           <section className="mates-course__line">
-            <div className="opening-course__practice-header"><div><p className="opening-course__eyebrow">逐着练习</p><h3>先选下一着，再看解释</h3></div><strong>{stepIndex} / {line.moves.length}</strong></div>
+            <div className="opening-course__practice-header"><div><p className="opening-course__eyebrow">{m.drillEyebrow}</p><h3>{pick(example.title, locale)}</h3></div><strong>{stepIndex} / {example.steps.length}</strong></div>
             <div className="opening-course__board-section">
-              <div className="opening-course__board-wrap"><Board position={position} lastMove={stepIndex > 0 ? line.moves[stepIndex - 1] : null} /></div>
+              <div className="opening-course__board-wrap"><Board key={`${lesson.id}-main`} position={boardPosition} lastMove={boardLast} moveColor={step?.solve && !stepSolved ? position.turn : undefined} onMove={tryMove} flipped={solveSide === 'b'} /></div>
               <div className="opening-course__drill-panel">
-                <div className="mates-course__steps" aria-label="主线进度">{line.labels.map((label, index) => <button className={stepIndex === index + 1 ? 'is-current' : undefined} disabled={hideCandidates && index >= stepIndex} key={`${lesson.id}-${index}`} onClick={() => selectStep(index + 1)} type="button"><span>{index + 1}</span>{index < stepIndex ? label : `第 ${index + 1} 着`}</button>)}</div>
-                {mainMove ? <>
-                  <p className="opening-course__eyebrow">{position.turn === 'r' ? '红方' : '黑方'}走 · 第 {stepIndex + 1} 着</p><h4>{forcedMove ? '当前只有一着合法应法' : '哪一步延续社区题局主线？'}</h4><p>{forcedMove ? '规则内核已排除其他走法；选择唯一合法着，再看它在主线中的作用。' : trainingPrompt}</p>
-                  {candidatesHidden ? <div className="opening-course__blind"><strong>先盲算，再看选项</strong><p>在纸上写下候选着、对手最强回应和你的局面判断；不要只在脑中说“差不多”。</p><button onClick={() => setShowCandidates(true)} type="button">我已写下候选，显示选项</button></div> : <>
-                    <div className="opening-course__answers">{options.map((move, index) => { const key = moveKey(move); const isCorrect = key === moveKey(mainMove); const className = moveAnswer === key ? (isCorrect ? 'is-correct' : 'is-wrong') : undefined; return <button className={className} key={key} onClick={() => setMoveAnswer(key)} type="button"><span>{String.fromCharCode(65 + index)}</span>{moveToChinese(position, move)}</button> })}</div>
-                    {moveAnswer && <div className={`opening-course__feedback ${moveCorrect ? 'is-correct' : 'is-wrong'}`} aria-live="polite"><strong>{moveCorrect ? '主线正确。' : `这是一着合法棋，但本题社区主线是 ${line.labels[stepIndex]}。`}</strong><p>{moveCorrect ? lesson.steps[stepIndex].purpose : `${describeCourseMove(position, options.find((move) => moveKey(move) === moveAnswer)!)}。主线目的：${lesson.steps[stepIndex].purpose} 偏离时要检查：${lesson.steps[stepIndex].alternative} 这不是对所选着的引擎评价。`}</p></div>}
-                    <button className="opening-course__stage-next" disabled={!moveCorrect} onClick={() => selectStep(stepIndex + 1)} type="button">落子并继续 →</button>
-                  </>}
-                </> : result && <div className={`mates-course__result ${result.className ?? ''}`}><p className="opening-course__eyebrow">主线完成</p><h4>{result.title}</h4><p>{result.body}</p></div>}
-                <div className="opening-course__controls"><button disabled={stepIndex === 0} onClick={() => selectStep(stepIndex - 1)} type="button">上一步</button><button disabled={stepIndex === line.moves.length || candidatesHidden} onClick={() => selectStep(stepIndex + 1)} type="button">直接看下一步</button><Link to={`/explore?fen=${encodeURIComponent(toFEN(position))}`}>从当前局面自由推演</Link></div>
+                <div className="mates-course__steps" aria-label={m.drillTitle}>{line.sans.map((san, index) => <button className={stepIndex === index ? 'is-current' : undefined} disabled={index > stepIndex} key={`${lesson.id}-${index}`} onClick={() => goTo(index)} type="button"><span>{index + 1}</span>{index < stepIndex ? san : '…'}</button>)}</div>
+                {step && !step.solve && <>
+                  <p className="opening-course__eyebrow">{fill(m.replyPlayed, { side: sideName(position.turn), move: line.sans[stepIndex] })}</p>
+                  <p>{pick(step.why, locale)}</p>
+                  <button className="opening-course__stage-next" onClick={() => goTo(stepIndex + 1)} type="button">{m.continueLine}</button>
+                </>}
+                {step?.solve && <>
+                  <p className="opening-course__eyebrow">{fill(m.findMove, { side: sideName(position.turn) })}</p>
+                  <p>{m.boardOrButtons}</p>
+                  <div className="opening-course__answers">{choices.map((move, index) => { const key = moveKey(move); const picked = verdict && verdict.san === moveToSAN(position, move); return <button className={picked ? (stepSolved ? 'is-correct' : 'is-wrong') : undefined} disabled={stepSolved} key={key} onClick={() => tryMove(move)} type="button"><span>{String.fromCharCode(65 + index)}</span>{moveToSAN(position, move)}</button> })}</div>
+                  {verdict && <VerdictBox verdict={verdict} step={step} m={m} locale={locale} />}
+                  {stepSolved
+                    ? <button className="opening-course__stage-next" onClick={() => goTo(stepIndex + 1)} type="button">{m.continueLine}</button>
+                    : <button className="opening-course__stage-next" onClick={() => setVerdict({ kind: 'shown', san: line.sans[stepIndex] })} type="button">{m.showAnswer}</button>}
+                </>}
+                {done && <div className="mates-course__result"><p className="opening-course__eyebrow">{m.lineDone}</p><h4>{pick(lesson.title, locale)}</h4><p>{formatLine(line.positions[0], line.sans)}</p></div>}
+                <div className="opening-course__controls"><button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)} type="button">{m.prevStep}</button><button disabled={stepIndex === 0} onClick={() => goTo(0)} type="button">{m.restartLine}</button><Link to={`/explore?fen=${encodeURIComponent(toFEN(position))}`}>{m.openInAnalysis}</Link></div>
               </div>
             </div>
-            <div className="mates-course__source"><div><small>本地 canonical game</small><strong>{example.title}</strong><span>{example.sourceName}</span><code>canonical ID · {example.id}</code></div>{example.fullMoves && <Link to={`/explore?qipu=${encodeURIComponent(`canonical-${example.id}`)}`}>打开完整棋谱 →</Link>}</div>
+            <div className="mates-course__source"><div><small>{example.source === 'historical' ? m.sourceHistorical : m.sourceConstructed}</small><span>{pick(example.sourceNote, locale)}</span></div></div>
           </section>
 
-          {lesson.deliverable && <section className="foundation-course__lecture"><div className="foundation-course__points"><h3>本课复盘产物</h3><ul>{lesson.deliverable.map((item) => <li key={item}>{item}</li>)}</ul></div></section>}
-          <section className="opening-course__quiz"><p className="opening-course__eyebrow">概念检查</p><h3>{lesson.quiz.prompt}</h3><div className="opening-course__answers">{lesson.quiz.choices.map((choice, index) => <button className={quizAnswer === index ? (choice.correct ? 'is-correct' : 'is-wrong') : undefined} key={choice.text} onClick={() => setQuizAnswer(index)} type="button"><span>{String.fromCharCode(65 + index)}</span>{choice.text}</button>)}</div>{selectedQuiz && <p className={`opening-course__feedback ${selectedQuiz.correct ? 'is-correct' : 'is-wrong'}`} aria-live="polite">{selectedQuiz.feedback}</p>}</section>
-          {transferExample && transferLine && transferPosition && transferMainMove && <section className="course-transfer opening-course__quiz">
-            <p className="opening-course__eyebrow">跨局面迁移</p><h3>换一个局面，还能认出“{lesson.title}”吗？</h3>
-            <p>不要回忆主例局着法。先完成下面的独立检查，再看社区例局怎样走。</p>
+          <section className="opening-course__quiz"><p className="opening-course__eyebrow">{m.quizEyebrow}</p><h3>{pick(lesson.quiz.prompt, locale)}</h3><div className="opening-course__answers">{lesson.quiz.choices.map((choice, index) => <button className={quizAnswer === index ? (choice.correct ? 'is-correct' : 'is-wrong') : undefined} key={choice.text.en} onClick={() => setQuizAnswer(index)} type="button"><span>{String.fromCharCode(65 + index)}</span>{pick(choice.text, locale)}</button>)}</div>{selectedQuiz && <p className={`opening-course__feedback ${selectedQuiz.correct ? 'is-correct' : 'is-wrong'}`} aria-live="polite">{pick(selectedQuiz.feedback, locale)}</p>}</section>
+
+          <section className="course-transfer opening-course__quiz">
+            <p className="opening-course__eyebrow">{m.transferEyebrow}</p><h3>{fill(m.transferTitle, { name: pick(lesson.title, locale) })}</h3>
+            <p>{pick(transfer.title, locale)}</p>
             <div className="opening-course__board-section">
-              <div className="opening-course__board-wrap"><Board position={transferPosition} lastMove={null} /></div>
-              <div className="opening-course__drill-panel"><p className="opening-course__eyebrow">{transferPosition.turn === 'r' ? '红方' : '黑方'}走 · 第二例局首着</p><h4>{transferExample.title}</h4>
-                {!transferRevealed ? <div className="opening-course__blind"><strong>先独立识别，不看候选</strong><p>{transferPrompt ?? '检查目标、强制性和对手兼应；写下至少两个候选着以及三个半回合变化。'}</p><button onClick={() => setTransferRevealed(true)} type="button">我已写下候选，显示选项</button></div> : <>
-                  <div className="opening-course__answers">{transferOptions.map((move, index) => { const key = moveKey(move); const isCorrect = key === moveKey(transferMainMove); return <button className={transferAnswer === key ? (isCorrect ? 'is-correct' : 'is-wrong') : undefined} key={key} onClick={() => setTransferAnswer(key)} type="button"><span>{String.fromCharCode(65 + index)}</span>{moveToChinese(transferPosition, move)}</button> })}</div>
-                  {transferAnswer && <div className={`opening-course__feedback ${transferCorrect ? 'is-correct' : 'is-wrong'}`} aria-live="polite"><strong>{transferCorrect ? `你找到了社区例局首着：${transferLine.labels[0]}。` : `这是一着合法棋；社区例局首着是 ${transferLine.labels[0]}。`}</strong><p>{transferCorrect ? lesson.transferNote : `${describeCourseMove(transferPosition, transferOptions.find((move) => moveKey(move) === transferAnswer)!)}。先比较它是否满足本课判断条件；这里没有 Pikafish 分数，因此不把你的选择判作引擎劣着。`}</p></div>}
-                  {transferAnswer && lesson.defenseNote && <div className="opening-course__note"><small>替对手找招</small><p>{lesson.defenseNote}</p></div>}
+              <div className="opening-course__board-wrap"><Board key={`${lesson.id}-transfer`} position={transferBoard} lastMove={transferSolved ? transferLine.moves[0] : null} moveColor={transferSolved ? undefined : transferStart.turn} onMove={tryTransfer} flipped={transferStart.turn === 'b'} /></div>
+              <div className="opening-course__drill-panel"><p className="opening-course__eyebrow">{fill(m.findMove, { side: sideName(transferStart.turn) })}</p>
+                {!transferRevealed && !transferVerdict ? <div className="opening-course__blind"><p>{m.transferIntro}</p><button onClick={() => setTransferRevealed(true)} type="button">{m.transferReveal}</button></div>
+                  : <div className="opening-course__answers">{transferChoices.map((move, index) => { const picked = transferVerdict && transferVerdict.san === moveToSAN(transferStart, move); return <button className={picked ? (transferSolved ? 'is-correct' : 'is-wrong') : undefined} disabled={transferSolved} key={moveKey(move)} onClick={() => tryTransfer(move)} type="button"><span>{String.fromCharCode(65 + index)}</span>{moveToSAN(transferStart, move)}</button> })}</div>}
+                {transferVerdict && <VerdictBox verdict={transferVerdict} step={transferStep} m={m} locale={locale} />}
+                {transferSolved && <>
+                  <p>{fill(m.solution, { line: formatLine(transferStart, transferLine.sans) })}</p>
+                  <p>{pick(lesson.transferNote, locale)}</p>
+                  <div className="opening-course__note"><small>{m.defenseTitle}</small><p>{pick(lesson.defenseNote, locale)}</p></div>
                 </>}
-                <div className="opening-course__controls"><Link to={`/explore?fen=${encodeURIComponent(toFEN(transferPosition))}`}>从这个局面自由推演</Link></div>
+                <div className="opening-course__controls"><Link to={`/explore?fen=${encodeURIComponent(transfer.fen)}`}>{m.openInAnalysis}</Link></div>
               </div>
             </div>
-            <div className="mates-course__source"><div><small>第二个本地 canonical game · 已校验首五着</small><strong>{transferExample.title}</strong><span>{transferExample.sourceName}</span><code>canonical ID · {transferExample.id}</code></div></div>
-          </section>}
-          <SpacedReviewCard key={`${stage}-${lesson.id}`} lessonKey={`${stage}-${lesson.id}`} prompts={lesson.reviewPrompts} ready={stepIndex === line.moves.length && Boolean(selectedQuiz?.correct)} readyHint="走完五着并答对概念检查后安排复习" />
-          <footer className="opening-course__lesson-footer"><button disabled={lessonIndex === 0} onClick={() => selectLesson(lessonIndex - 1)} type="button">上一课</button><span>{lessonIndex + 1} / {lessons.length}</span><button disabled={lessonIndex === lessons.length - 1} onClick={() => selectLesson(lessonIndex + 1)} type="button">下一课</button></footer>
+          </section>
+
+          <SpacedReviewCard key={`chess-mates-${lesson.id}`} lessonKey={`chess-mates-${lesson.id}`} prompts={lesson.reviewPrompts.map((prompt) => pick(prompt, locale))} ready={done && Boolean(selectedQuiz?.correct)} readyHint={m.reviewReadyHint} labels={m} locale={locale} />
+          <footer className="opening-course__lesson-footer"><button disabled={lessonIndex === 0} onClick={() => selectLesson(lessonIndex - 1)} type="button">{m.prevLesson}</button><span>{lessonIndex + 1} / {lessons.length}</span><button disabled={lessonIndex === lessons.length - 1} onClick={() => selectLesson(lessonIndex + 1)} type="button">{m.nextLesson}</button></footer>
         </article>
       </div>
-      <footer className="opening-course__sources"><strong>课程依据</strong><p>{sourceSummary}</p></footer>
     </div>
-    </CourseTranslator>
   )
 }

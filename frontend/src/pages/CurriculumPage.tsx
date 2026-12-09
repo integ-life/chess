@@ -1,47 +1,43 @@
 import { Link } from 'react-router-dom'
-import { curriculumStages, totalCurriculumLessons } from '../course/curriculum'
+import { curriculumStages, openStages, totalCurriculumLessons } from '../course/curriculum'
+import { courseMessages, fill, pick } from '../courseI18n'
 import { useI18n } from '../i18n'
-import CourseTranslator from '../components/CourseTranslator'
 
 export default function CurriculumPage() {
-  const { t } = useI18n()
+  const { locale } = useI18n()
+  const m = courseMessages(locale)
   return (
-    <CourseTranslator>
     <div className="curriculum">
       <section className="curriculum__hero">
-        <p className="opening-course__eyebrow">{t('curriculumEyebrow')}</p>
-        <h2>{t('curriculumTitle')}</h2>
-        <p>{t('curriculumIntro')}</p>
+        <p className="opening-course__eyebrow">{m.hubEyebrow}</p>
+        <h2>{m.hubTitle}</h2>
+        <p>{m.hubIntro}</p>
         <dl>
-          <div><dt>{t('stages')}</dt><dd>{curriculumStages.length}</dd></div>
-          <div><dt>{t('lessons')}</dt><dd>{totalCurriculumLessons}</dd></div>
-          <div><dt>{t('available')}</dt><dd>{t('allStages')}</dd></div>
+          <div><dt>{m.stages}</dt><dd>{curriculumStages.length}</dd></div>
+          <div><dt>{m.stagesOpen}</dt><dd>{openStages.length}</dd></div>
+          <div><dt>{m.lessonsOpen}</dt><dd>{totalCurriculumLessons}</dd></div>
         </dl>
       </section>
 
-      <section className="curriculum__principle">
-        <strong>{t('learningLoop')}</strong>
-        <span>{t('explain')}</span><span>{t('calculate')}</span><span>{t('exercises')}</span><span>{t('examples')}</span><span>{t('review')}</span>
-      </section>
-
       <div className="curriculum__grid">
-        {curriculumStages.map((stage, index) => (
-          <article className={stage.path ? 'is-available' : undefined} key={stage.id}>
-            <header><span>{String(stage.number).padStart(2, '0')}</span><small>{stage.level}</small></header>
-            <h3>{stage.title}</h3>
-            <p>{stage.summary}</p>
-            <ol>{stage.lessons.map((lesson) => <li key={lesson}>{lesson}</li>)}</ol>
-            <div className="curriculum__outcome"><strong>衔接与通过标准</strong><p>{index === 0 ? '无需先修，从第一课开始。' : `先达到上一阶段标准：${curriculumStages[index - 1].outcome}`} 本阶段完成后：{stage.outcome}</p></div>
-            {stage.path ? <Link to={stage.path}>{t('enterLessons', { count: stage.lessons.length })}</Link> : <span className="curriculum__pending">内容编写与审查中</span>}
+        {curriculumStages.map((stage) => (
+          <article className={stage.path ? 'is-available' : undefined} key={stage.id} data-stage={stage.id}>
+            <header><span>{String(stage.number).padStart(2, '0')}</span><small>{stage.path ? pick(stage.level, locale) : m.comingSoon}</small></header>
+            <h3>{pick(stage.title, locale)}</h3>
+            <p>{pick(stage.summary, locale)}</p>
+            {!stage.path && <p className="curriculum__planned">{m.plannedTopics}</p>}
+            <ol>{stage.lessons.map((lesson) => <li key={lesson.en}>{pick(lesson, locale)}</li>)}</ol>
+            {stage.path
+              ? <Link to={stage.path}>{fill(m.enterLessons, { count: stage.lessons.length })}</Link>
+              : <span className="curriculum__pending">{m.soonNote}</span>}
           </article>
         ))}
       </div>
 
       <footer className="opening-course__sources">
-        <strong>课程资料与边界</strong>
-        <p>基于本地 WXF、Wikibooks、Chess.com 社区资料和 canonical games 独立编写；规则以项目规则内核和测试为准。</p>
+        <strong>{m.hubSourcesTitle}</strong>
+        <p>{m.hubSources}</p>
       </footer>
     </div>
-    </CourseTranslator>
   )
 }

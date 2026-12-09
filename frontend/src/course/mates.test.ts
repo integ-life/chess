@@ -1,69 +1,140 @@
 import { describe, expect, it } from 'vitest'
-import { mateExamples, mateLessons, mateTransferExamples } from './mates'
-import { fromFEN } from '../chess/fen'
-import { gameStatus, legalMoves } from '../chess/movegen'
-import { moveFromICCS } from '../chess/notation'
-import { makeMove } from '../chess/position'
+import { mateExamples, mateLessonForPattern, mateLessons, mateTransferExamples } from './mates'
 import { mateExercises, mateReviewExercises } from './exercises/mates'
+import { acceptedMoves, buildDrillLine, drillChoices, formatLine, moveKey } from './pattern'
+import type { DrillLine } from './pattern'
+import { applyMove, gameStatus, legalMoves } from '../chess/movegen'
+import { moveFromSAN } from '../chess/san'
+import { MATE_PATTERNS, classifyMate, type MatePatternId } from '../chess/matePatterns'
+import type { Position } from '../chess/types'
 
-const titleEvidence: Record<string, RegExp> = {
-  'flying-general': /白脸将|对面笑/, 'double-rook': /双车错/, 'double-cannon': /重炮|天地炮/,
-  smothered: /闷宫|闷杀/, 'reclining-horse': /卧槽马/, 'corner-horse': /挂角马|八角马/,
-  'horse-cannon': /马后炮/, 'iron-gate': /铁门栓|夹车炮/, 'bold-heart': /大胆穿心|三子归边/, stalemate: /困毙/,
+const han = /\p{Script=Han}/u
+
+/** Can the side to move force mate within n of its own moves? (brute force, fine for these small positions) */
+function mateIn(pos: Position, n: number): boolean {
+  if (n <= 0) return false
+  for (const move of legalMoves(pos)) {
+    const after = applyMove(pos, move)
+    const status = gameStatus(after)
+    if (status === 'checkmate') return true
+    if (status === 'stalemate' || n === 1) continue
+    if (legalMoves(after).every((reply) => mateIn(applyMove(after, reply), n - 1))) return true
+  }
+  return false
 }
 
-describe('basic mate course', () => {
-  it('keeps concept and review exercises separate from lesson prose', () => {
-    expect(Object.keys(mateExercises)).toEqual(mateLessons.map((lesson) => lesson.id))
-    expect(Object.keys(mateReviewExercises)).toEqual(mateLessons.map((lesson) => lesson.id))
-    expect(mateLessons.every((lesson) => lesson.quiz === mateExercises[lesson.id as keyof typeof mateExercises])).toBe(true)
-    expect(mateLessons.every((lesson) => lesson.reviewPrompts === mateReviewExercises[lesson.id as keyof typeof mateReviewExercises])).toBe(true)
-    expect(Object.values(mateExercises).flatMap((exercise) => exercise.choices).every((choice) => choice.feedback.length >= 55)).toBe(true)
-    const reviewPrompts = Object.values(mateReviewExercises).flat()
-    expect(reviewPrompts).toHaveLength(50)
-    expect(new Set(reviewPrompts).size).toBe(reviewPrompts.length)
-    expect(reviewPrompts.every((prompt) => prompt.length >= 55)).toBe(true)
+/** Moves that force mate within n moves of the side to move. */
+function matingMoves(pos: Position, n: number): string[] {
+  return legalMoves(pos).filter((move) => {
+    const after = applyMove(pos, move)
+    const status = gameStatus(after)
+    if (status === 'checkmate') return true
+    if (status === 'stalemate' || n === 1) return false
+    return legalMoves(after).every((reply) => mateIn(applyMove(after, reply), n - 1))
+  }).map(moveKey).sort()
+}
+
+function checkLine(label: string, line: DrillLine, patterns: MatePatternId[]) {
+  const built = buildDrillLine(line)
+  // SAN is written exactly as the generator prints it, including + and #
+  expect(built.sans, `${label}: canonical SAN`).toEqual(line.steps.map((step) => step.san))
+  const last = built.positions[built.positions.length - 1]
+  expect(gameStatus(last), `${label}: ends in checkmate`).toBe('checkmate')
+
+  // the final mate is recognised as one of the lesson's named patterns (this is what links games to lessons)
+  const start = built.positions[0]
+  const ply = ((start.fullmove ?? 1) - 1) * 2 + (start.turn === 'b' ? 1 : 0) + built.moves.length
+  const n = built.moves.length
+  const named = classifyMate(built.positions[n - 1], built.moves[n - 1], last, { ply })
+  expect(named?.id, `${label}: named pattern`).toBeDefined()
+  expect(patterns, `${label}: ${named?.id}`).toContain(named!.id)
+
+  const solveSide = built.positions[line.steps.findIndex((step) => step.solve)].turn
+  line.steps.forEach((step, index) => {
+    const pos = built.positions[index]
+    expect(step.why.zh, `${label} #${index} zh`).toMatch(han)
+    expect(step.why.en, `${label} #${index} en`).not.toMatch(han)
+    if (!step.solve) return
+    expect(pos.turn, `${label} #${index}: solve steps belong to one side`).toBe(solveSide)
+    const remaining = line.steps.slice(index).filter((item) => item.solve).length
+    const accepted = acceptedMoves(pos, step).map(moveKey).sort()
+    // every accepted move forces mate within the remaining moves, nothing mates faster, and no other move does it
+    expect(mateIn(pos, remaining - 1), `${label} #${index}: no faster mate`).toBe(false)
+    expect(matingMoves(pos, remaining), `${label} #${index} ${step.san}: accepted = all fastest mates`).toEqual(accepted)
+    for (const trap of step.traps ?? []) {
+      const move = moveFromSAN(pos, trap.san)
+      expect(accepted, `${label} trap ${trap.san}`).not.toContain(moveKey(move))
+      expect(trap.note.zh).toMatch(han)
+    }
+    // the three choices hold exactly one accepted move: the main one
+    const choices = drillChoices(pos, step, index).map(moveKey)
+    expect(new Set(choices).size, `${label} #${index}: distinct choices`).toBe(Math.min(3, legalMoves(pos).length))
+    expect(choices.filter((key) => accepted.includes(key)), `${label} #${index}: one right choice`).toEqual([moveKey(moveFromSAN(pos, step.san))])
+  })
+  return built
+}
+
+describe('mates course', () => {
+  it('has ten lessons with matching lines, transfers, quizzes and review prompts', () => {
+    const ids = mateLessons.map((lesson) => lesson.id)
+    expect(ids).toHaveLength(10)
+    expect(Object.keys(mateExamples).sort()).toEqual([...ids].sort())
+    expect(Object.keys(mateTransferExamples).sort()).toEqual([...ids].sort())
+    expect(Object.keys(mateExercises).sort()).toEqual([...ids].sort())
+    expect(Object.keys(mateReviewExercises).sort()).toEqual([...ids].sort())
   })
 
-  it('has ten sourced, detailed and rule-valid lessons', () => {
-    expect(mateLessons).toHaveLength(10)
+  it('writes every lesson in Chinese and English', () => {
     for (const lesson of mateLessons) {
-      const example = mateExamples[lesson.id]
-      expect(lesson.explanation).toHaveLength(3)
-      for (const section of lesson.explanation) expect(section.body.length, `${lesson.id}: ${section.title}`).toBeGreaterThanOrEqual(70)
-      expect(lesson.pattern.length).toBeGreaterThanOrEqual(3)
-      expect(lesson.steps).toHaveLength(example.moves.length)
-      expect(lesson.quiz.choices.filter((choice) => choice.correct)).toHaveLength(1)
-      expect(example.sourceUrl).toMatch(/^https:\/\/github\.com\/chasoft\//)
-
-      let position = fromFEN(example.initialFen)
-      for (const iccs of example.moves) {
-        const move = moveFromICCS(iccs)
-        expect(legalMoves(position)).toContainEqual(move)
-        position = makeMove(position, move)
+      const texts = [lesson.title, lesson.summary, lesson.transferNote, lesson.defenseNote, ...lesson.pattern, ...lesson.reviewPrompts,
+        ...lesson.explanation.flatMap((section) => [section.title, section.body]), lesson.quiz.prompt,
+        ...lesson.quiz.choices.flatMap((choice) => [choice.text, choice.feedback])]
+      for (const text of texts) {
+        if (text.zh !== text.en) expect(text.zh, `${lesson.id}: ${text.en}`).toMatch(han) // identical only for notation such as d1 or N
+        expect(text.en, `${lesson.id}: ${text.en}`).not.toMatch(han)
+        expect(text.en.trim().length).toBeGreaterThan(1)
       }
-      expect(gameStatus(position), lesson.id).toBe(lesson.id === 'stalemate' ? 'stalemate' : 'checkmate')
+      expect(lesson.explanation).toHaveLength(3)
+      for (const section of lesson.explanation) expect(section.body.en.length, `${lesson.id}: ${section.title.en}`).toBeGreaterThanOrEqual(80)
+      expect(lesson.pattern.length).toBeGreaterThanOrEqual(3)
+      expect(lesson.quiz.choices).toHaveLength(3)
+      expect(lesson.quiz.choices.filter((choice) => choice.correct)).toHaveLength(1)
+      expect(new Set(lesson.reviewPrompts.map((prompt) => prompt.en)).size).toBe(lesson.reviewPrompts.length)
     }
   })
 
-  it('uses a distinct sourced and terminal transfer position for every mate', () => {
-    expect(Object.keys(mateTransferExamples)).toHaveLength(10)
-    for (const lesson of mateLessons) {
-      const example = mateTransferExamples[lesson.id]
-      expect(example.id).not.toBe(mateExamples[lesson.id].id)
-      expect(example.title).toMatch(titleEvidence[lesson.id])
-      expect(example.moves).toHaveLength(5)
-      expect(example.sourceUrl).toMatch(/^https:\/\/github\.com\/chasoft\//)
-      expect(lesson.transferNote?.length).toBeGreaterThanOrEqual(45)
-      expect(lesson.defenseNote?.length, `${lesson.id}: defense`).toBeGreaterThanOrEqual(65)
+  for (const lesson of mateLessons) {
+    it(`${lesson.id}: the lesson line and the transfer replay legally to a ${lesson.patterns.join('/')} mate`, () => {
+      const main = mateExamples[lesson.id]
+      const transfer = mateTransferExamples[lesson.id]
+      const built = checkLine(`${lesson.id} main`, main, lesson.patterns)
+      const transferBuilt = checkLine(`${lesson.id} transfer`, transfer, lesson.patterns)
+      expect(transfer.fen, 'transfer is a different position').not.toBe(main.fen)
+      expect(transfer.steps[0].solve, 'transfer starts with the learner to move').toBe(true)
+      expect(main.steps.some((step) => step.solve)).toBe(true)
+      expect(formatLine(built.positions[0], built.sans)).toMatch(/^1[.…]/)
+      expect(formatLine(transferBuilt.positions[0], transferBuilt.sans).length).toBeGreaterThan(3)
+    })
+  }
 
-      let position = fromFEN(example.initialFen)
-      for (const iccs of example.moves) {
-        const move = moveFromICCS(iccs)
-        expect(legalMoves(position), `${lesson.id} transfer: ${iccs}`).toContainEqual(move)
-        position = makeMove(position, move)
-      }
-      expect(gameStatus(position), `${lesson.id} transfer terminal`).toBe(lesson.id === 'stalemate' ? 'stalemate' : 'checkmate')
+  it('teaches the stalemate trap in the king-and-queen lesson', () => {
+    const line = mateExamples['kq-mate']
+    const built = buildDrillLine(line)
+    const index = line.steps.findIndex((step) => step.traps?.length)
+    const trap = line.steps[index].traps![0]
+    expect(gameStatus(applyMove(built.positions[index], moveFromSAN(built.positions[index], trap.san)))).toBe('stalemate')
+  })
+
+  it('links every named mate pattern it teaches, and MATE_PATTERNS.lessonId points back here', () => {
+    const lessonIds = new Set(mateLessons.map((lesson) => lesson.id))
+    for (const lesson of mateLessons) {
+      expect(lesson.patterns.length).toBeGreaterThan(0)
+      for (const pattern of lesson.patterns) expect(MATE_PATTERNS[pattern].lessonId, pattern).toBe(lesson.id)
+    }
+    for (const [id, info] of Object.entries(MATE_PATTERNS) as [MatePatternId, (typeof MATE_PATTERNS)[MatePatternId]][]) {
+      if (info.lessonId === undefined) { expect(mateLessonForPattern[id], id).toBeUndefined(); continue }
+      expect(lessonIds.has(info.lessonId as never), `${id} -> ${info.lessonId}`).toBe(true)
+      expect(mateLessonForPattern[id], id).toBe(info.lessonId)
     }
   })
 })

@@ -1,212 +1,210 @@
 import examplesData from './mates-examples.json'
 import transferExamplesData from './mates-transfer-examples.json'
-import { mateExercises, mateReviewExercises } from './exercises/mates'
-import type { CourseLineExample, PatternLesson } from './pattern'
+import { mateExercises, mateReviewExercises, type CourseQuiz } from './exercises/mates'
+import type { Bilingual, DrillLine } from './pattern'
+import type { MatePatternId } from '../chess/matePatterns'
 
-export type MateLesson = PatternLesson & { id: keyof typeof examplesData }
+export type MateLessonId = keyof typeof mateExercises
 
-export const mateExamples = examplesData as Record<keyof typeof examplesData, CourseLineExample>
-export const mateTransferExamples = transferExamplesData as Record<keyof typeof examplesData, CourseLineExample>
+export interface MateLesson {
+  id: MateLessonId
+  /** Named patterns (chess/matePatterns.ts) this lesson teaches; their `lessonId` points here. */
+  patterns: MatePatternId[]
+  title: Bilingual
+  summary: Bilingual
+  explanation: { title: Bilingual; body: Bilingual }[]
+  pattern: Bilingual[]
+  transferNote: Bilingual
+  defenseNote: Bilingual
+  quiz: CourseQuiz
+  reviewPrompts: Bilingual[]
+}
 
-export const mateLessons: MateLesson[] = [
+export const mateExamples = examplesData as Record<MateLessonId, DrillLine>
+export const mateTransferExamples = transferExamplesData as Record<MateLessonId, DrillLine>
+
+type LessonProse = Omit<MateLesson, 'quiz' | 'reviewPrompts'>
+
+const prose: LessonProse[] = [
   {
-    id: 'flying-general', title: '白脸将与对面笑', summary: '移走或消灭两将之间最后的阻隔，让己方将帅成为远程控制子。',
-    reviewPrompts: mateReviewExercises['flying-general'],
-    transferNote: '迁移题“对面笑（二）”换了一组车将位置。先数两将之间的阻隔，再检查横向逃点是否被控制；只有最后阻隔能够带先手清除，白脸将才是可执行杀法，而不是静态图形。',
-    defenseNote: '防守先找能让将帅横向换线的应法，也可增加新阻隔、交换控制横线的车，或用反将抢先。若最后阻隔已受绝对牵制，不要尝试非法移走它；应从移将、垫入另一子或消除远程控制入手。',
+    id: 'kq-mate', patterns: ['kq-mate'],
+    title: { zh: '王后杀单王', en: 'King and queen against a lone king' },
+    summary: { zh: '最基本的将死：后把王赶到边上，王走上来帮忙，同时小心逼和。', en: 'The most basic mate: the queen drives the king to the edge, your king comes to help, and you watch out for stalemate.' },
     explanation: [
-      { title: '不是“将帅能走很远”', body: '白脸将利用的是将帅不能在同一开放纵线上照面的规则。进攻方先控制对方将帅的横向出口，再移走中线最后的阻隔；真正完成将军的可能是己方帅，也可能是同时进入底线的车。' },
-      { title: '先数中线阻隔', body: '每次计算都要数两将之间还有几枚棋子。只剩一枚时，它常被绝对牵制；若能将它吃掉、引开或迫使其离线，就会立刻出现照面。若还有两枚以上，贸然走车通常不能形成杀棋。' },
-      { title: '守方要提前换线', body: '防守不能等中线完全打开才处理。可行办法是让将帅提前离开该纵线、增加新的阻隔、交换控制底线的车，或用带将军的反击抢回先手。只补士而不改变开放线，往往解决不了根因。' },
+      { title: { zh: '后负责缩小范围', en: 'The queen shrinks the box' }, body: { zh: '后可以横、竖、斜任意走，所以它能一次封住一整条线。把后放在离对方王一个“马步”的位置，王的活动范围会一步步变小，最后被压到边线上。', en: 'The queen moves any distance along ranks, files and diagonals, so it can close a whole line at once. Keeping it a knight\'s move away from the enemy king shrinks the king\'s area step by step until it is pressed to the edge.' } },
+      { title: { zh: '王必须走上来', en: 'Your king has to come up' }, body: { zh: '后单独贴近对方的王会被吃掉，单独在远处又将不死。所以当对方的王到了边线，就把自己的王走过去，让它保护后要去的那一格。', en: 'Alone, a queen next to the king is simply captured, and from far away it cannot mate. Once the enemy king is on the edge, walk your king over so it guards the square where the queen will deliver mate.' } },
+      { title: { zh: '每一步都检查逼和', en: 'Check for stalemate on every move' }, body: { zh: '如果对方没有被将军，却一步合法着也没有，就是逼和，比赛以和棋结束。王被压到角落时最容易出现逼和：走之前先数一数对方的王还剩几格。', en: 'If the opponent is not in check but has no legal move, it is stalemate and the game is drawn. It happens most often when the king is squeezed into a corner, so count the king\'s squares before you move.' } },
     ],
-    pattern: ['两将处在同一纵线', '中间阻隔可以被移走或吃掉', '车或其他子控制将帅横向出口'],
-    steps: [
-      { purpose: '车先吃入中路，把唯一防守象变成必须处理的目标。', alternative: '若先走另一辆车，黑方可补士或换线，中路阻隔仍在。' },
-      { purpose: '黑方只能支士遮住车线，这枚士也成为下一着的强制目标。', alternative: '若移将，另一辆红车会从侧面接力封住九宫。' },
-      { purpose: '红车继续吃士，把将门和中线同时打开。', alternative: '若急着底线将军，黑方仍可用士遮挡或吃车。' },
-      { purpose: '黑方被迫用最后一士回吃，阻隔数量降到最低。', alternative: '不回吃会直接丢失将门；平将又落入另一车控制。' },
-      { purpose: '另一车沉底将军，两车与红帅共同封死九宫。', alternative: '只在侧面将军会给黑将留下宫内回旋点。' },
+    pattern: [
+      { zh: '对方只剩一个王，你有王和后', en: 'The opponent has a lone king; you have king and queen' },
+      { zh: '后先封线，把王赶到边上', en: 'The queen cuts the king off and drives it to the edge' },
+      { zh: '自己的王保护将死的那一格', en: 'Your king guards the mating square' },
     ],
-    quiz: mateExercises['flying-general'],
+    transferNote: { zh: '这里黑王在另一个角落。先用后封住第七横线，再在王的保护下将死；Qg6 和 Kf7 看起来很近，实际上都是逼和。', en: 'Here the king sits in the other corner. Close the seventh rank with the queen, then mate under your king\'s protection. Qg6 and Kf7 look close but both stalemate.' },
+    defenseNote: { zh: '防守方应该尽量把王留在棋盘中央，并且朝角落走，寻找逼和的机会。', en: 'The defender keeps the king in the centre as long as possible and heads for a corner, hoping for stalemate.' },
   },
   {
-    id: 'double-rook', title: '双车错', summary: '两车在相邻横线或纵线交替将军，一辆封路、一辆推进。',
-    reviewPrompts: mateReviewExercises['double-rook'],
-    transferNote: '“双车错杀法-01”要求重新找两车的接力线。不要照搬主例局的落点；每次将军前都要确认另一车封住下一逃点，并保护贴近将帅的车，避免把无保护近身将误当绝杀。',
-    defenseNote: '防守不要只跟着将帅来回走；优先找吃掉近身将军车、垫子断线、兑掉后排支援车，或带将军攻击其中一车的中间着。每次应将后都要检查两车是否仍互相保护，接力一断就可能出现逃路。',
+    id: 'kr-box', patterns: ['kr-box'],
+    title: { zh: '王车杀单王', en: 'King and rook against a lone king' },
+    summary: { zh: '车负责封线，王负责“对王”，最后车沿边线将死。', en: 'The rook cuts the board, your king takes the opposition, and the rook mates along the edge.' },
     explanation: [
-      { title: '“错”是交错接力', body: '双车错不是两辆车简单叠在一起，而是让两车交替占据将帅前后的关键线。一车将军时，另一车封住逃路；对方将帅被迫移动后，下一辆车再接力将军，逐步把活动范围压缩到零。' },
-      { title: '先保护将军车', body: '每次推进前都要检查将军的车会不会被将帅或守子吃掉。常见安全来源是另一辆车横向保护、将帅照面牵制，或目标点本来就受其他子控制。没有保护的近身车将往往只是送车。' },
-      { title: '守方争取交换一车', body: '双车一旦形成交错网络很难靠移将逃脱。防守重点是提前用车炮兑掉一车、攻击后排那辆支援车，或找到带将军的中间着迫使进攻方停顿。只跟着将帅来回走，通常会被压到底线。' },
+      { title: { zh: '车把王关进方框', en: 'The rook builds a box' }, body: { zh: '车控制一整条横线或竖线，对方的王不能越过。每当王退一步，就把车再往前移一条线，方框越来越小，王最终被逼到边上。', en: 'The rook controls a whole rank or file that the king cannot cross. Each time the king steps back, move the rook one line closer; the box shrinks until the king is on the edge.' } },
+      { title: { zh: '对王', en: 'The opposition' }, body: { zh: '两个王在同一条线上，中间隔一格，叫“对王”。这时你的王控制了对方王前面的三格，车只要沿边线将军就是将死。', en: 'When the two kings face each other on the same line with one square between them, that is the opposition. Your king then covers the three squares in front of the enemy king, and a rook check along the edge is mate.' } },
+      { title: { zh: '用车走一步“等着”', en: 'A waiting rook move' }, body: { zh: '如果对方的王躲开对王，你可以让车在同一条线上平移一步，不改变方框，只是把走棋权交给对方。对方的王只能回到对王的位置，或者让出更多空间。', en: 'If the king steps out of the opposition, slide the rook along its line without opening the box. That simply passes the move, and the king has to step back into the opposition or give up more room.' } },
     ],
-    pattern: ['两车能在相邻线路互相保护', '一车将军，另一车封住下一落点', '守方没有机会交换其中一车'],
-    steps: [
-      { purpose: '底线红车直进黑方次底线，与高位红车形成横纵交错。', alternative: '若只用高位车将军，黑将可退回未被另一车封住的宫点。' },
-      { purpose: '黑将只能从底线退到宫顶，进入两车下一轮控制。', alternative: '平将与回到底线都落在红车攻击线上，不能解除交错封锁。' },
-      { purpose: '高位红车退到黑将同一横线，将军同时封住向右通道。', alternative: '若另一车继续追将，两车会失去交错的接力距离。' },
-      { purpose: '黑士只能斜进遮挡车线，但它随即成为可吃的最后屏障。', alternative: '移将没有安全点，其他棋子也无法垫住横线。' },
-      { purpose: '红车吃士落到将门横线，两车分别控制横向与纵向出口。', alternative: '若先换掉另一辆车，双车错的封锁网会被拆散。' },
+    pattern: [
+      { zh: '对方的王在边线上', en: 'The enemy king is on the edge' },
+      { zh: '你的王和它对王', en: 'Your king stands in opposition to it' },
+      { zh: '车沿边线将军，没有被王吃掉的危险', en: 'The rook checks along the edge and cannot be captured' },
     ],
-    quiz: mateExercises['double-rook'],
+    transferNote: { zh: '换成黑方再做一遍：方向反过来了，方法一样。先对王，再用车封住王逃跑的那条线。', en: 'The same technique as Black: the direction is reversed but the method is identical. Take the opposition first, then close the file the king wants to run to.' },
+    defenseNote: { zh: '防守方要尽量避免和对方的王对王，并让王贴近车，逼对方浪费步数去保护车。', en: 'The defender avoids the opposition and moves toward the rook, forcing the attacker to spend moves protecting it.' },
   },
   {
-    id: 'double-cannon', title: '重炮与天地炮', summary: '前炮充当炮架，后炮沿同一线路隔炮将军；天地炮则分控中路与底线。',
-    reviewPrompts: mateReviewExercises['double-cannon'],
-    transferNote: '第二题采用天地炮而非主例局的重炮收束。先分别画出中炮与底炮的控制线，再检查炮架数量；名称相近不代表结构相同，真正共同点是两炮分工后封死全部将路。',
-    defenseNote: '防守应逐线重数炮架：可以吃掉前炮、移走炮架、在炮与将之间增加第二个阻隔，或让将帅换到不受两炮共同控制的位置。补士象前先确认它不会成为新炮架，也不会堵死原有将路。',
+    id: 'ladder', patterns: ['ladder', 'queen-ladder'],
+    title: { zh: '双车杀（梯子杀）', en: 'The two-rook ladder' },
+    summary: { zh: '两只车轮流将军，像下楼梯一样把王一格一格压到边线上，不需要王的帮助。', en: 'Two rooks take turns giving check and walk the king down to the edge like a ladder, with no help from your king.' },
     explanation: [
-      { title: '重炮是一条线上的电池', body: '两炮位于同一横线或纵线时，靠近敌将的前炮成为后炮的炮架，后炮隔着前炮将军。前炮本身还可控制将门或吃掉遮挡，因此守方不能只把前炮当成普通被攻击棋子。' },
-      { title: '天地炮控制两个层次', body: '一炮镇住中路，另一炮沉到底线或宫顶，分别限制将帅纵向与横向移动，称为天地炮。它不要求两炮始终共线，但要求两炮的控制网相互补足，并有车马或帅控制剩余出口。' },
-      { title: '防守要破坏炮架', body: '最直接的防守是吃掉前炮、移走炮架、在炮与将之间增加第二个阻隔，或让将帅换到不受炮线控制的位置。补一个无关的士，可能反而成为新的炮架，必须按线路重新数子。' },
+      { title: { zh: '一只将军，一只封线', en: 'One checks, one guards' }, body: { zh: '一只车封住一条线，另一只车在下一条线上将军，对方的王只能后退。接着两只车交换任务，再压一条线。', en: 'One rook holds a line while the other checks on the next line, so the king has to step back. Then the rooks swap jobs and push it back one more line.' } },
+      { title: { zh: '车要离王远', en: 'Keep the rooks far away' }, body: { zh: '两只车互相并不保护。如果对方的王走近一只车，就把这只车平移到棋盘另一边，再继续将军。', en: 'The rooks do not protect each other. If the king comes close to one, move that rook to the far side of the board and carry on.' } },
+      { title: { zh: '后加车也可以', en: 'A queen and rook work too' }, body: { zh: '同样的方法也适用于后加车，或者两个后。重子越多，梯子杀越快。', en: 'The same method works with a queen and a rook, or two queens. More heavy pieces make the ladder even faster.' } },
     ],
-    pattern: ['后炮与敌将共线', '前炮恰好成为唯一炮架', '将帅其余出口由另一炮或协同子控制'],
-    steps: [
-      { purpose: '红车先将军，把黑将赶到双炮能够组织的线路。', alternative: '若直接并炮，黑将仍可横移脱离炮线，双炮控制尚未闭合。' },
-      { purpose: '黑将被迫吃车，位置被固定在宫内一侧。', alternative: '其他应将点受红车和炮共同控制，移将不能摆脱整个杀网。' },
-      { purpose: '后炮平到同一纵线，提前建立炮架关系。', alternative: '若前炮先走，会失去现成炮架，杀网断开。' },
-      { purpose: '黑士只能回到将前遮挡，但也因此成为固定目标。', alternative: '不补士无法解除当前炮线压力，黑将也没有安全落点可换线。' },
-      { purpose: '前炮平中，既作炮架又封将，重炮完成。', alternative: '若炮落在别线，后炮无法隔一子攻击黑将。' },
+    pattern: [
+      { zh: '两只重子在相邻的两条线上', en: 'Two heavy pieces on neighbouring lines' },
+      { zh: '一只将军，另一只封住退路', en: 'One gives check, the other blocks the retreat' },
+      { zh: '王被逼到边线', en: 'The king is pushed to the edge' },
     ],
-    quiz: mateExercises['double-cannon'],
+    transferNote: { zh: '这次是黑方用双车把白王压向第一横线。先找出哪只车已经在封线，再用另一只车将军。', en: 'This time Black drives the white king down to the first rank. Find the rook that already holds a line, then check with the other.' },
+    defenseNote: { zh: '防守方的机会是让王靠近某只车，逼进攻方浪费一步去挪车。', en: 'The defender\'s only hope is to approach a rook and make the attacker spend a move relocating it.' },
   },
   {
-    id: 'smothered', title: '闷宫与闷杀', summary: '利用守方自己的士象车马堵住九宫，再用炮、车或马完成将军。',
-    reviewPrompts: mateReviewExercises.smothered,
-    transferNote: '“压马闷杀”把堵路子换成受压制的马。先区分哪些逃点由进攻子控制、哪些由守方自己的棋子占住，再寻找不可吃也不可垫的将军；若堵路子能移动，闷杀尚未成立。',
-    defenseNote: '防守先问能否吃掉将军子、垫住攻击线或移走炮架；若当前尚未受将，则优先腾士、飞象、移车马，为将帅预留合法点。不要机械补士象，因为新增守子可能反而占住最后逃路或成为对方炮架。',
+    id: 'back-rank', patterns: ['back-rank', 'corridor'],
+    title: { zh: '底线杀', en: 'Back-rank mate' },
+    summary: { zh: '王被自己的兵挡在底线上，车或后沿底线将死。', en: 'The king is shut in on its back rank by its own pawns, and a rook or queen mates along that rank.' },
     explanation: [
-      { title: '自己的棋子也会封路', body: '闷杀的关键不是进攻子控制了全部九宫，而是守方自己的士、象、车或马占住了将帅逃路。进攻方只需控制剩下的一两个点，再给出无法遮挡或无法吃掉的将军。' },
-      { title: '闷宫炮善用士作炮架', body: '当将帅留在宫心或底线、双士位置僵硬时，炮可以借士或其他守子作炮架将军。守方若移动炮架能够解除将军，就不算杀；所以进攻方常先用车牵制、钉住或迫使守子固定。' },
-      { title: '防守要主动腾出将路', body: '还没有被连续将军时，应考虑退士、飞象、移车，为将帅留出合法点。为了“补完整”而把双士都塞进将门，有时正好完成对方的闷杀结构；安全取决于可走空间，不取决于子越多越好。' },
+      { title: { zh: '自己的兵成了墙', en: 'Your own pawns become a wall' }, body: { zh: '易位之后，王前通常有三个兵保护。这三个兵挡住了对方的子，也挡住了王自己的退路。只要对方的车或后到达底线，王就无处可逃。', en: 'After castling, three pawns usually shield the king. They keep enemy pieces out, but they also block the king\'s own exit. Once an enemy rook or queen reaches the back rank, the king has nowhere to go.' } },
+      { title: { zh: '数进攻子和防守子', en: 'Count attackers and defenders' }, body: { zh: '底线上的争夺就是数数：底线上有几个进攻子能到达，有几个防守子在守。进攻子多一个，就可以连续兑换，最后一个进攻子将死。', en: 'A back-rank fight is a count: how many attackers can reach the rank, and how many defenders guard it. With one more attacker you can trade down and the last attacker mates.' } },
+      { title: { zh: '透气孔', en: 'Escape squares' }, body: { zh: '预防的方法很简单：在合适的时候把王前的一个兵走一步，例如 h3 或 h6，给王留一个“透气孔”。', en: 'The cure is simple: at a quiet moment, push one pawn in front of the king, such as h3 or h6, to give the king an escape square.' } },
     ],
-    pattern: ['将帅出口被己方棋子占据', '进攻子能给出不可吃、不可垫的将军', '作为炮架的守子无法及时移开'],
-    steps: [
-      { purpose: '红士先调整，解除己方牵制并为车的强制将军腾位。', alternative: '若急于动车，黑方可利用红帅暴露反将。' },
-      { purpose: '黑士被迫支到宫角应对威胁，也进一步占住黑将自己的逃路。', alternative: '若动车或走将，红车可直接沉底形成连续将军。' },
-      { purpose: '红车沉入将门逼迫黑车回防，继续压缩空间。', alternative: '若先走炮，黑车仍能从侧面交换进攻子。' },
-      { purpose: '黑车只能回到宫前遮挡，也把黑将闷在己方子后。', alternative: '移将没有安全点，吃车又会被受保护的红车立即反击。' },
-      { purpose: '红士退回中路，利用黑车与双士堵宫形成无解杀网。', alternative: '若走无关着，黑方可移开堵路子获得喘息。' },
+    pattern: [
+      { zh: '王在底线，前面的兵都没动', en: 'The king is on its back rank with the pawns in front unmoved' },
+      { zh: '底线上的防守子比进攻子少', en: 'Fewer defenders than attackers on the back rank' },
+      { zh: '车或后能沿底线将军', en: 'A rook or queen can check along the back rank' },
     ],
-    quiz: mateExercises.smothered,
+    transferNote: { zh: '这次进攻子是后和车。弃后把 c8 车引开，底线就失去了防守。', en: 'Here the attackers are a queen and a rook. The queen sacrifice drags the c8 rook away, and the back rank is left unguarded.' },
+    defenseNote: { zh: '防守方应当早一点给王留透气孔，或者让一只车一直守在底线上。', en: 'The defender should make luft early, or keep a rook on the back rank at all times.' },
   },
   {
-    id: 'reclining-horse', title: '卧槽马', summary: '马跳到敌方底象前的“卧槽”点，控制将帅与关键宫角，再由车炮将军。',
-    reviewPrompts: mateReviewExercises['reclining-horse'],
-    transferNote: '迁移题“杀法初阶·卧槽马”使用不同马腿和将位。先验证卧槽点是否安全、马腿是否畅通，再看车炮能否连续给将；只看到马靠近九宫而没有后续强制手段，不足以判定杀法。',
-    defenseNote: '防守可在马落槽前进将换点、攻击或交换该马，也可用卒炮塞住正确马腿，并兑掉负责连续将军的车炮。马已经落槽后仍要检查能否吃马或反将；只补士而不处理马腿和将军线通常无效。',
+    id: 'scholars', patterns: ['scholars', 'fools'],
+    title: { zh: '四步杀与二步杀', en: 'Scholar\'s Mate and Fool\'s Mate' },
+    summary: { zh: '开局最常见的两个将死：后和象攻击 f7，或者自己打开了王前的斜线。学会怎么用，也学会怎么防。', en: 'The two most common opening mates: queen and bishop against f7, or a diagonal opened in front of your own king. Learn to play them and to stop them.' },
     explanation: [
-      { title: '卧槽马先负责封锁', body: '卧槽马通常位于对方底线前一层的三路或七路，能控制将帅所在点、宫顶或宫角。它经常不是直接将死的棋子，而是把将帅限制在狭小范围，让车炮的直线将军变成绝杀。' },
-      { title: '马腿决定杀法真假', body: '看到漂亮的卧槽点之前必须检查马腿。如果守方能用一枚子塞住马腿，马对将门的控制立即消失；如果马本身可被士象车炮吃掉，也要先算清保护关系。只看终点、不看马腿是最常见误判。' },
-      { title: '守方优先驱马或腾将', body: '可行防守包括提前进将避开卧槽控制、用卒或炮塞马腿、交换支援马的车炮，或在马落槽前用先手攻击它。等马稳稳占住槽位后再补士，往往已经没有合法应将。' },
+      { title: { zh: 'f7 和 f2 最弱', en: 'f7 and f2 are the weak points' }, body: { zh: '开局时 f7（白方是 f2）只有王保护。如果后和象同时瞄准这一格，攻击两次、防守一次，就可能直接将死。', en: 'At the start, f7 (f2 for White) is defended only by the king. When queen and bishop both aim at it, two attackers beat one defender and it can be mate on the spot.' } },
+      { title: { zh: '二步杀：不要乱推王前的兵', en: 'Fool\'s Mate: do not loosen the king\'s pawns' }, body: { zh: '1.f3 e5 2.g4 Qh4# 是最短的将死。f 兵和 g 兵一走，e1–h4 斜线就打开了，后一步就能将死。', en: '1.f3 e5 2.g4 Qh4# is the shortest possible mate. Moving the f- and g-pawns opens the e1–h4 diagonal, and the queen mates in one move.' } },
+      { title: { zh: '怎样防守', en: 'How to defend' }, body: { zh: '对付四步杀，用 g6 挡住斜线，或者用 Qe7 保护 f7。之后一边出子一边赶走过早出来的后，你反而会领先发展。', en: 'Against Scholar\'s Mate, block with g6 or guard f7 with Qe7. Then develop while chasing the early queen, and you end up ahead in development.' } },
     ],
-    pattern: ['马能安全进入三路或七路卧槽点', '马腿不受阻且马有保护', '车炮能利用马封住的将路连续将军'],
-    steps: [
-      { purpose: '红车先弃入中路，清除黑方中象并迫使回吃。', alternative: '若马立即卧槽，中象仍能护住将门或吃马。' },
-      { purpose: '黑象被迫回吃，卧槽点与炮线随之打开。', alternative: '不回吃会继续遭受红车直接将军，也无法保护当前中象。' },
-      { purpose: '红马跳入卧槽控制宫内关键点，并替后续红炮封住逃路。', alternative: '若马跳到边线，不能封住将帅向中路的退路。' },
-      { purpose: '黑将只能上移到马控制网边缘，位置因此被固定在宫顶。', alternative: '平将与退将分别受马和红炮限制，不能合法解除当前将军。' },
-      { purpose: '红炮沉底借卧槽马封路完成绝杀，让炮线与马控点同时生效。', alternative: '若炮在侧线将军，黑将仍有一个宫角可走。' },
+    pattern: [
+      { zh: '王还在原位，没有易位', en: 'The king is still on its starting square' },
+      { zh: 'f7 或 f2 被攻击的次数多于防守次数', en: 'f7 or f2 is attacked more often than it is defended' },
+      { zh: '对王的斜线已经打开', en: 'A diagonal to the king has been opened' },
     ],
-    quiz: mateExercises['reclining-horse'],
+    transferNote: { zh: '这次轮到黑方：白方乱推了 f 兵和 g 兵。找出一步杀。', en: 'Now it is Black\'s turn: White has pushed the f- and g-pawns. Find the mate in one.' },
+    defenseNote: { zh: '防守方开局时先出马和象、尽早易位，不要随意推动王前的 f 兵和 g 兵。', en: 'The defender develops knights and bishops, castles early, and leaves the f- and g-pawns in front of the king alone.' },
   },
   {
-    id: 'corner-horse', title: '挂角马与八角马', summary: '马占据九宫角附近，用日字控制将帅相邻点，车再沿底线或肋道收网。',
-    reviewPrompts: mateReviewExercises['corner-horse'],
-    transferNote: '“挂角马-3”改变了车马进攻方向。逐点标出马实际控制的宫内落点，再确认车的将军线覆盖剩余出口；不要凭马在宫角附近就套名称，马腿、保护和将路缺一不可。',
-    defenseNote: '先逐点核对马控制哪些宫位，再找塞马腿、吃马、兑掉给将的车，或让将帅提前换到马控制之外的线路。若近身车没有保护，将帅可能直接吃车；若车线能垫住，挂角马也不能单独完成杀棋。',
+    id: 'smothered', patterns: ['smothered'],
+    title: { zh: '闷杀', en: 'Smothered mate' },
+    summary: { zh: '王被自己的子团团围住，马一将军就是将死。', en: 'The king is surrounded by its own pieces, and a single knight check is mate.' },
     explanation: [
-      { title: '挂角马控制相邻宫点', body: '挂角马停在九宫外侧或宫角附近，往往同时控制将帅当前点和另一个逃点。八角马则更强调马深入九宫角形成多点控制。名称略有差别，判断方法相同：逐个标出马实际攻击的宫内点。' },
-      { title: '车马分工清楚', body: '马擅长封住斜向或相邻宫点，车负责沿底线、肋道或中线给将军。车若没有马的封锁，将帅可以换线；马若没有车的强制将军，守方常有时间塞腿或吃马，杀网便不能成立。' },
-      { title: '不要把卧槽与挂角混为一谈', body: '两者都是近将之马，但控制点不同。学习时不要只背棋子外形，要说明马封住哪两个点、哪条车线负责将军，以及守方能否塞住哪条马腿。能说清这三件事，名称才有实际意义。' },
+      { title: { zh: '马的将军挡不住', en: 'A knight check cannot be blocked' }, body: { zh: '马是跳着走的，它的将军不能用别的子挡住。被马将军时，只能吃掉马或者走王。如果两样都做不到，就是将死。', en: 'A knight jumps, so its check cannot be blocked. The only answers are to capture the knight or move the king; if neither is possible, it is mate.' } },
+      { title: { zh: '双将和弃后', en: 'Double check and a queen sacrifice' }, body: { zh: '经典的闷杀（菲利多尔的遗产）先用双将把王赶进角落，然后弃后，让对方的车自己堵住王的最后一格。', en: 'The classic version, Philidor\'s Legacy, uses a double check to drive the king into the corner, then sacrifices the queen so the defender\'s own rook fills the last free square.' } },
+      { title: { zh: '角落里的王最危险', en: 'A cornered king is most at risk' }, body: { zh: '王在 h8（或 a8）时，四周只有三格。只要这三格都被自己的子占住，一匹马就够了。', en: 'A king on h8 (or a8) has only three neighbouring squares. If its own pieces fill all three, one knight is enough.' } },
     ],
-    pattern: ['马位于宫角附近且马腿畅通', '马控制将帅准备逃往的相邻点', '车沿底线或肋道持续给将军'],
-    steps: [
-      { purpose: '红车先沉底将军把黑将赶离原位，并为挂角马预定控制点。', alternative: '若马先动，黑将可选择不受马控制的另一宫角。' },
-      { purpose: '黑将只有向宫顶移动这一条应法，位置因此进入车马控制网。', alternative: '底线已被红车封住，其他点受另一车控制。' },
-      { purpose: '红车横移继续将军，让黑将回到底线固定点。', alternative: '若直接吃子，会失去连续将军的节奏，让黑将获得换线机会。' },
-      { purpose: '黑将被迫回位，进入挂角马与车的重叠控制。', alternative: '其他宫点分别被马和双车封锁，移将无法脱离两层控制。' },
-      { purpose: '前车吃入将门完成最后将军，挂角马同时封住唯一逃路。', alternative: '若从另一侧将军，黑将可脱离马的控制范围。' },
+    pattern: [
+      { zh: '王在角落或边上', en: 'The king is in a corner or on the edge' },
+      { zh: '王四周都是自己的子', en: 'Its own pieces fill the squares around it' },
+      { zh: '马能将军且不会被吃', en: 'A knight can give check and cannot be taken' },
     ],
-    quiz: mateExercises['corner-horse'],
+    transferNote: { zh: '同样的结构换到了 a8 角落。马已经在 a6 保护 b8，只差弃后这一步。', en: 'The same structure in the a8 corner. The knight already guards b8 from a6; only the queen sacrifice is missing.' },
+    defenseNote: { zh: '防守方要注意角落里王的退路，必要时走一步兵（例如 h6 或 g6）给王留出空间。', en: 'The defender watches the cornered king\'s exits and makes room with a pawn move such as h6 or g6 when needed.' },
   },
   {
-    id: 'horse-cannon', title: '马后炮', summary: '马贴近将帅控制逃点并充当炮架，后炮隔马发出致命将军。',
-    reviewPrompts: mateReviewExercises['horse-cannon'],
-    transferNote: '第二题来自“杀法初阶·马后炮”。先找到炮、马、将的共线关系，再检查这匹马是否同时封住逃点；如果马只充当炮架却没有控制将路，对方仍可能移将脱离炮线。',
-    defenseNote: '防守从炮、马、将三者关系入手：能吃炮就消除攻击子，能吃马或迫使马离线就移除炮架，也可增加第二个阻隔或提前移将换线。还要检查塞马腿是否能恢复逃点，不能只处理炮线。',
+    id: 'arabian', patterns: ['arabian'],
+    title: { zh: '阿拉伯杀', en: 'Arabian mate' },
+    summary: { zh: '车在角落里贴身将军，马保护车并封住最后一格。', en: 'The rook checks right next to the cornered king, and the knight protects it and covers the last square.' },
     explanation: [
-      { title: '马有双重职责', body: '马后炮中，马既是炮架，又用日字控制将帅的左右或上下逃点。炮位于马后与敌将共线，隔着这匹马将军。若马只作炮架却没有封路，敌将可能直接走开；若马只封路而炮不共线，也没有将军。' },
-      { title: '次序通常先定位马', body: '进攻方常用车将把将帅逼到指定点，再跳马封路，最后把炮移到马后。若先把炮放好，守方可能攻击炮或移将；马先到位时，还要确认马腿不会被塞，且马不会被将帅或守子吃掉。' },
-      { title: '防守有四个方向', body: '守方可以吃炮、吃马、移走作为炮架的马、在炮线增加第二个阻隔，或让将帅提前换线。由于被将军后选择大幅减少，最好的防守通常发生在马靠近将门之前。' },
+      { title: { zh: '最古老的杀法之一', en: 'One of the oldest mates' }, body: { zh: '这个杀法在一千多年前的古代阿拉伯象棋棋局里就已经出现，那时车和马的走法和今天一样。', en: 'This mate already appears in Arabic chess problems more than a thousand years old, from a time when the rook and knight moved just as they do today.' } },
+      { title: { zh: '马一身两用', en: 'The knight does two jobs' }, body: { zh: '车贴着王将军时，王本来可以吃车。马保护车，让王不能吃；同时马还控制角落旁边车管不到的那一格。', en: 'When the rook checks next to the king, the king would normally take it. The knight protects the rook and also covers the one square beside the corner that the rook cannot reach.' } },
+      { title: { zh: '先认出位置关系', en: 'Recognise the geometry' }, body: { zh: '王在角落，马在离角落两格斜对的位置（例如王 h8、马 f6），车能走到角落旁边的格子：这三点同时成立就要想到阿拉伯杀。', en: 'King in the corner, knight two squares diagonally away from it (king h8, knight f6), and a rook that can reach the square next to the king: when all three hold, think of the Arabian mate.' } },
     ],
-    pattern: ['炮、马、敌将处于同一线路', '炮与将之间恰好隔着这匹马', '马同时封住将帅逃点且马腿畅通'],
-    steps: [
-      { purpose: '红马先跳到将门附近建立封路威胁，并准备成为后炮炮架。', alternative: '若炮先靠近，黑将可以换线躲开炮马共线。' },
-      { purpose: '黑将被迫移动到预定宫内位置，下一步无法避开车马配合。', alternative: '其他落点已经受红车或马控制，移将不能摆脱整个攻击网。' },
-      { purpose: '红车近身将军把黑将逼到与马同线，为献车固定将位。', alternative: '若直接走炮，马还没有成为稳定炮架，黑将仍能换线。' },
-      { purpose: '黑将只能吃车解除贴身将军，位置因此被强制固定在炮线前。', alternative: '不吃车就无法解除近身将军，其他应法也不能移开攻击车。' },
-      { purpose: '红马回跳形成唯一炮架，后炮隔马发出无法解除的将军。', alternative: '若马跳到别处，炮线失去唯一炮架，也无法封住黑将退路。' },
+    pattern: [
+      { zh: '王在角落', en: 'The king is in a corner' },
+      { zh: '马在离角落两格的斜对角', en: 'A knight sits two squares diagonally from the corner' },
+      { zh: '车能贴着王将军', en: 'A rook can check right next to the king' },
     ],
-    quiz: mateExercises['horse-cannon'],
+    transferNote: { zh: '这次由黑方用车和马对付 h1 的白王，几何关系完全相同。', en: 'This time Black uses rook and knight against the king on h1; the geometry is exactly the same.' },
+    defenseNote: { zh: '防守方应尽早赶走或换掉那匹控制角落的马。', en: 'The defender should chase away or trade off the knight that controls the corner.' },
   },
   {
-    id: 'iron-gate', title: '铁门栓与夹车炮', summary: '中炮锁住将门，车占肋道或兵卒堵宫；夹车炮则让车成为炮架和封路子。',
-    reviewPrompts: mateReviewExercises['iron-gate'],
-    transferNote: '迁移题采用“夹车炮杀法-02”，不是主例局同样的铁门栓走序。分别检查炮线、作为炮架的车以及车控制的逃点；车若可被将帅吃掉或炮线不再恰隔一子，杀网就会断开。',
-    defenseNote: '防守可兑掉中炮、攻击或交换肋车、让将帅提前脱离被锁纵线，也可用反将破坏进攻次序。面对夹车炮要分别检查能否吃车、移走车炮架或增加第二阻隔；只处理其中一条线仍可能被另一子接力。',
+    id: 'anastasia', patterns: ['anastasia'],
+    title: { zh: '安娜斯塔西娅杀', en: 'Anastasia\'s mate' },
+    summary: { zh: '马封住王旁边的两格，车或后沿边线将死。', en: 'A knight takes the two squares beside the king, and a rook or queen mates along the edge file.' },
     explanation: [
-      { title: '铁门栓先锁中路', body: '铁门栓通常由中炮控制将帅纵线，肋车或过河兵封住侧门。守方的士若留在宫心，既挡住将路又可能成为炮架。进攻方随后用车、兵或另一炮在底线完成将军。' },
-      { title: '夹车炮是具体协同形态', body: '夹车炮常见结构是炮借车作炮架，车本身又控制将帅逃点。车不能只当作昂贵的垫子：它必须受保护，或通过强制将军让对方没有时间吃车。判断时分别检查炮线、车线和将路。' },
-      { title: '守方应拆掉中炮或肋车', body: '提前兑中炮、把将帅移出被锁纵线、攻击肋车，或用带将军的反击都是实用防守。只补士容易把九宫塞满；只赶一辆车却不处理中炮，另一枚进攻子仍可沿同一结构接力。' },
+      { title: { zh: '名字的来历', en: 'Where the name comes from' }, body: { zh: '这个杀法得名于 1803 年的一部德国小说《安娜斯塔西娅与国际象棋》，书里描写了这个结构。', en: 'The mate takes its name from an 1803 German novel, Anastasia und das Schachspiel, in which the pattern appears.' } },
+      { title: { zh: '马和兵关住王', en: 'Knight and pawn shut the king in' }, body: { zh: '王在 h7 时，e7 的马控制 g8 和 g6，王自己的 g7 兵挡住第三格。这时只要车或后沿 h 线将军，就是将死。', en: 'With the king on h7, a knight on e7 covers g8 and g6, and the king\'s own g7 pawn blocks the third square. A rook or queen check down the h-file is then mate.' } },
+      { title: { zh: '弃后打开 h 线', en: 'Sacrifice to open the h-file' }, body: { zh: '如果 h 线上还有兵，可以先用后吃掉它，把王引到 h7，再用车沿 h 线将死。', en: 'If a pawn still blocks the h-file, the queen can take it as a sacrifice to pull the king to h7, and then the rook mates down the file.' } },
     ],
-    pattern: ['中炮或中线重子锁住将门', '车兵控制一侧肋道与宫角', '最后一着将军不可吃也不可垫'],
-    steps: [
-      { purpose: '过河兵横到肋道将军，迫使黑车承担唯一的侧面防守。', alternative: '若兵直接进底线，黑车仍可横移后再寻找兑车机会。' },
-      { purpose: '黑车只能平到次底线准备拦截，无法解除中炮的锁门作用。', alternative: '走将或补士都不能同时处理兵将和中炮。' },
-      { purpose: '红兵继续进底线将军，逼黑车固定到将门前。', alternative: '若先动车，黑车会有时间吃兵并松开九宫。' },
-      { purpose: '黑车被迫吃兵落到中路，自己成为铁门栓结构中的最后遮挡。', alternative: '不吃兵就无法解除贴身将军，黑将也没有其他合法应对。' },
-      { purpose: '红车从肋道吃掉黑车沉底，中炮封中、底车封横形成绝杀。', alternative: '若只用中炮将军，黑车仍能垫回炮线并暂时恢复将路。' },
+    pattern: [
+      { zh: '王在边线上，旁边有自己的兵', en: 'The king is on the edge file with its own pawn beside it' },
+      { zh: '马控制王旁边线上的两格', en: 'A knight covers two squares on the neighbouring file' },
+      { zh: '车或后能沿边线将军', en: 'A rook or queen can check along the edge file' },
     ],
-    quiz: mateExercises['iron-gate'],
+    transferNote: { zh: '马已经在 e7，h 线也是空的。找出车怎样一步将死。', en: 'The knight is already on e7 and the h-file is open. Find the rook\'s mate in one.' },
+    defenseNote: { zh: '防守方要注意对方马跳到 e7（或 e2）这类格子，及时把它换掉，或者让王离开边线。', en: 'The defender watches for a knight landing on e7 (or e2) and trades it off, or brings the king away from the edge.' },
   },
   {
-    id: 'bold-heart', title: '大胆穿心与三子归边', summary: '用强制弃车破坏士象，再把车、马、炮三枚进攻子集中到同一翼。',
-    reviewPrompts: mateReviewExercises['bold-heart'],
-    transferNote: '“大胆穿心”第二题要求重新证明弃车的强制性。不要因为题名就自动献车；必须列出拒吃、移将和垫子的应法，并确认回吃后中线立即打开、后续进攻子能够连续将死。',
-    defenseNote: '面对穿心弃车，先确认是否必须回吃；逐一比较拒吃、移将、垫子和反将，避免替对方主动打开中线。更早阶段可交换车马炮中的一枚，或把将帅转向兵力较少的一侧，破坏三子接力。',
+    id: 'boden', patterns: ['boden', 'double-bishop'],
+    title: { zh: '博登杀与双象杀', en: 'Boden\'s mate and the double-bishop mate' },
+    summary: { zh: '两只象从两条斜线一起控制王的格子，常常先弃后打开斜线。', en: 'Two bishops cover the king\'s squares from two diagonals, often after a queen sacrifice opens a line.' },
     explanation: [
-      { title: '大胆穿心是有计算的弃子', body: '典型做法是车强行吃入将门或中士，迫使将、士、象回吃，从而打开中炮或底线车的攻击。价值判断不能停在“车换士亏很多”，而要继续算回吃后是否出现不可防的连续将军。' },
-      { title: '三子归边强调局部兵力', body: '车、马、炮集中在将帅一侧时，可以用车开线、马封路、炮远程将军，在局部形成以多打少。三子必须分工互补；三枚子挤在一起却没有开放线和安全落点，并不是真正的归边攻势。' },
-      { title: '守方要拒绝被强制开门', body: '面对弃车，应检查是否必须回吃；有时移将、垫子或反将能避免打开中线。更早阶段则应交换一枚进攻子、让将帅向兵力较少的一侧转移，避免三子全部获得带先手的落点。' },
+      { title: { zh: '交叉的斜线', en: 'Crossing diagonals' }, body: { zh: '博登杀里两只象的斜线交叉成“X”，一只将军，另一只封住王的退路。名字来自 1853 年英国棋手塞缪尔·博登下出的一盘棋。', en: 'In Boden\'s mate the bishops\' diagonals cross like an X: one bishop gives check, the other cuts off the escape. It is named after the English player Samuel Boden, who played it in 1853.' } },
+      { title: { zh: '长易位后的王最危险', en: 'A king castled queenside is most at risk' }, body: { zh: '长易位后王在 c8，b7、c7、d7 附近的斜线一旦打开，对方的两只象就能同时瞄准。弃后吃掉 c6 的子、迫使 b 兵吃回，是打开斜线的典型手段。', en: 'With the king on c8 after queenside castling, any opening of the diagonals near b7, c7 and d7 lets two enemy bishops aim at once. Sacrificing on c6 so the b-pawn has to recapture is the typical way to open them.' } },
+      { title: { zh: '双象杀', en: 'The double-bishop mate' }, body: { zh: '两只象也可以站在相邻的两条平行斜线上：一只沿长斜线将军，另一只控制旁边那条斜线。', en: 'The bishops can also stand on two neighbouring parallel diagonals: one checks along the long diagonal and the other covers the diagonal next to it.' } },
     ],
-    pattern: ['弃子能强迫士象或将帅离位', '回吃后中线或底线立即打开', '至少两枚后续进攻子能连续接力'],
-    steps: [
-      { purpose: '红炮先吃入底线，迫使黑象离开保护点。', alternative: '若车先穿心，黑象仍能遮挡中线并保留退路。' },
-      { purpose: '黑象只能回吃红炮，原有中线防守阵型因此被强制引离。', alternative: '不回吃会承受炮的直接将军与吃士，无法保持原有结构。' },
-      { purpose: '红车大胆吃入中士清除最后屏障，真正打开将门和后车线路。', alternative: '若只在外线将军，黑方可补士恢复堡垒。' },
-      { purpose: '黑士被迫回吃车，中线最后一道屏障离位。', alternative: '移将的落点受另一车和中炮共同控制，无法避开后续将军。' },
-      { purpose: '剩余红车沉底接力，利用已打开的将门绝杀。', alternative: '若先吃无关子，黑方会有一步补回中士。' },
+    pattern: [
+      { zh: '两只象都能到达王附近的斜线', en: 'Both bishops can reach diagonals near the king' },
+      { zh: '王旁边的格子被自己的子堵住', en: 'The king\'s neighbouring squares are blocked by its own pieces' },
+      { zh: '一只象将军，另一只封住退路', en: 'One bishop checks, the other closes the escape' },
     ],
-    quiz: mateExercises['bold-heart'],
+    transferNote: { zh: '这是双象杀：两只象在相邻的平行斜线上。找出哪只象将军、哪只封线。', en: 'This is the double-bishop mate: two bishops on neighbouring parallel diagonals. Work out which one checks and which one guards.' },
+    defenseNote: { zh: '防守方长易位后要小心对方的象，必要时用自己的象或马把关键斜线挡住或换掉。', en: 'After castling queenside the defender should watch the enemy bishops and block or trade them on the key diagonals.' },
   },
   {
-    id: 'stalemate', title: '困毙', summary: '不一定将军；只要轮到对方且没有任何合法着，对方同样判负。',
-    reviewPrompts: mateReviewExercises.stalemate,
-    transferNote: '“困毙之三”的关键仍是安静控制，而不是继续将军。迁移后必须重新检查守方每一枚棋子：将帅当前不受攻击，同时车马炮士象兵全部没有合法着，才能由规则判为困毙。',
-    defenseNote: '防守方要在封锁完成前保存至少一枚棋子的合法着，例如提前移兵、腾士象、换马位或用将军迫使对方回应；也可交换控制关键点的棋子。不能只检查将帅，任何一枚子仍能合法移动都足以避免立即困毙。',
+    id: 'legal', patterns: ['legal'],
+    title: { zh: '莱加尔杀', en: 'Légal\'s mate' },
+    summary: { zh: '白方看似丢后，其实是陷阱：贪吃后的一方会被两匹马和一只象将死。', en: 'White seems to blunder the queen, but it is a trap: whoever grabs it is mated by two knights and a bishop.' },
     explanation: [
-      { title: '困毙与将死的差别', body: '将死要求将帅正在被攻击且没有应法；困毙时将帅并未被攻击，但全军没有任何合法着。国际象棋两者都判无着可走的一方负，因此残局里“不给将军的一着”可能比连续将军更准确。' },
-      { title: '要检查对方全部棋子', body: '不能只看将帅九宫。守方只要还有一枚兵、士、象、马、炮或车能合法移动，就不构成困毙。验证时应调用完整合法着生成，逐枚排除，而不是凭棋面拥挤就宣布胜利。' },
-      { title: '控制而不是吃光', body: '困毙常通过马控制宫点、兵封住横路、帅限制将线，同时保留守方那些“看似有子、实际无路”的棋子。随手吃掉一个堵路子，反而可能替对方腾出合法着，破坏原本的胜势。' },
+      { title: { zh: '牵制不是绝对的', en: 'The pin is not absolute' }, body: { zh: 'Bg4 牵制了 f3 的马：马一走，后就会被吃。但这只是“相对牵制”，马仍然可以合法地走。如果走马能带来更大的收获，丢后也可以接受。', en: 'Bg4 pins the f3 knight: if it moves, the queen hangs. But it is only a relative pin, so the knight may still move legally. If moving it wins more than the queen, losing the queen is fine.' } },
+      { title: { zh: '将死比后更重要', en: 'Mate is worth more than a queen' }, body: { zh: 'Nxe5 之后，如果黑方吃后，Bxf7+ Ke7 Nd5# 就是将死。这个陷阱以 18 世纪法国棋手莱加尔的名字命名。', en: 'After Nxe5, if Black takes the queen, Bxf7+ Ke7 Nd5# is mate. The trap is named after the 18th-century French player Légal.' } },
+      { title: { zh: '面对白送的子要先问为什么', en: 'Ask why before taking a gift' }, body: { zh: '对手送出大子时，先看看吃子之后对方有没有连续将军。在这个陷阱里，黑方正确的应着是 dxe5，只少一个兵。', en: 'When your opponent offers a big piece, check whether taking it allows a series of checks. Here Black\'s correct reply is dxe5, losing only a pawn.' } },
     ],
-    pattern: ['轮到守方行棋', '守方将帅当前没有被攻击', '守方所有棋子都没有合法着'],
-    steps: [
-      { purpose: '红兵横走封住黑将可能使用的宫点，同时保留限制结构。', alternative: '若兵直接将军，黑将可能借应将换到更活跃的位置。' },
-      { purpose: '黑将只能向上移动，逐步进入预设的控制网。', alternative: '其余棋子与将位都受兵马限制，无法提供新的合法着法。' },
-      { purpose: '红兵继续横封，不给将军但减少黑方合法点。', alternative: '若贪吃守子，可能替黑方腾出将路并破坏原有困毙结构。' },
-      { purpose: '黑将被迫回到底线唯一点，防守子互相堵塞。', alternative: '没有其他棋子能够合法解除封锁，换子也无法制造新落点。' },
-      { purpose: '红马走到关键控制点，黑方无将军却全军无着。', alternative: '若马走成将军，黑方反而可能通过应将获得一个合法出口。' },
+    pattern: [
+      { zh: '对方的象牵制了你的马', en: 'An enemy bishop pins your knight' },
+      { zh: '你的象瞄准 f7，另一匹马能跳到 d5', en: 'Your bishop aims at f7 and your other knight can reach d5' },
+      { zh: '对方的王还在原位', en: 'The enemy king has not castled' },
     ],
-    quiz: mateExercises.stalemate,
+    transferNote: { zh: '同样的陷阱出现在另一种开局里，黑方已经吃了后。按同样的方法将死。', en: 'The same trap in a different opening, and Black has already taken the queen. Mate the same way.' },
+    defenseNote: { zh: '防守方面对 Nxe5 时应该吃马（dxe5），不要贪吃后。', en: 'Against Nxe5 the defender should take the knight (dxe5) instead of the queen.' },
   },
 ]
+
+export const mateLessons: MateLesson[] = prose.map((lesson) => ({
+  ...lesson,
+  quiz: mateExercises[lesson.id],
+  reviewPrompts: mateReviewExercises[lesson.id],
+}))
+
+/** Named mate pattern → the lesson that teaches it. MATE_PATTERNS.lessonId mirrors this (tested). */
+export const mateLessonForPattern: Partial<Record<MatePatternId, MateLessonId>> = Object.fromEntries(
+  prose.flatMap((lesson) => lesson.patterns.map((pattern) => [pattern, lesson.id])),
+)

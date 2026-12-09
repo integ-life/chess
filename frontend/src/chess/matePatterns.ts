@@ -544,26 +544,26 @@ export interface MatePatternInfo {
   quipZh?: string; quipEn?: string
   /** loser card quip (design: only Scholar's has one) */
   loserQuipZh?: string; loserQuipEn?: string
-  /** chess has no mate lessons yet (src/course is xiangqi residue): always absent */
+  /** Mates course lesson that teaches this pattern (course/mates.ts); absent when no lesson covers it. */
   lessonId?: string
 }
 
 /** Names and one-liners. Each blurb describes what the predicate actually checks. */
 export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
-  fools: { nameZh: '二步杀', nameEn: "Fool's Mate",
+  fools: { lessonId: 'scholars', nameZh: '二步杀', nameEn: "Fool's Mate",
     blurbZh: '自己推开 f、g 兵，后从斜线直接将死还在原位的王。', blurbEn: 'The f- and g-pawns open the diagonal to the king, and the queen mates on h4 (h5).',
     quipZh: '两步棋，不可能更快了。', quipEn: 'Two moves. No game can end sooner.' },
-  scholars: { nameZh: '四步杀', nameEn: "Scholar's Mate",
+  scholars: { lessonId: 'scholars', nameZh: '四步杀', nameEn: "Scholar's Mate",
     blurbZh: '后在象的保护下吃掉 f7（f2）兵，王还没离开原位。', blurbEn: 'Queen and bishop meet on f7 (f2) before the defender has developed.',
     quipZh: '谁都会中一次这招。', quipEn: 'Four moves. Everyone falls for it once.',
     loserQuipZh: '谁都会中一次，这次轮到你了。', loserQuipEn: 'Everyone falls for it once. That was yours.' },
-  legal: { nameZh: '莱加尔杀', nameEn: "Légal's Mate",
+  legal: { lessonId: 'legal', nameZh: '莱加尔杀', nameEn: "Légal's Mate",
     blurbZh: '先弃掉后，再用两匹马和一只象把 e7（e2）的王将死。', blurbEn: 'A queen is given up, then two knights and a bishop mate the king on e7 (e2).' },
-  smothered: { nameZh: '闷杀', nameEn: 'Smothered Mate',
+  smothered: { lessonId: 'smothered', nameZh: '闷杀', nameEn: 'Smothered Mate',
     blurbZh: '王四周全是自己的子，马一将军就无路可走。', blurbEn: 'A knight gives check and every square around the king is taken by its own pieces.' },
-  arabian: { nameZh: '阿拉伯杀', nameEn: 'Arabian Mate',
+  arabian: { lessonId: 'arabian', nameZh: '阿拉伯杀', nameEn: 'Arabian Mate',
     blurbZh: '王在角落，车贴身将军，马保护车并封住最后一格。', blurbEn: 'Rook next to the cornered king, protected by a knight that also takes the last flight square.' },
-  anastasia: { nameZh: '安娜斯塔西娅杀', nameEn: "Anastasia's Mate",
+  anastasia: { lessonId: 'anastasia', nameZh: '安娜斯塔西娅杀', nameEn: "Anastasia's Mate",
     blurbZh: '马封住王旁边的两格，车或后沿边线将死。', blurbEn: 'A knight takes the two flight squares next to the king, and a rook or queen mates on the edge file.' },
   hook: { nameZh: '钩形杀', nameEn: 'Hook Mate',
     blurbZh: '车贴身将军，马护车、兵护马，王被自己的兵挡住。', blurbEn: "Rook checks next to the king, knight guards rook, pawn guards knight; the king's own pawn blocks it." },
@@ -573,9 +573,9 @@ export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
     blurbZh: '车沿直线将军，象控制角格，王被自己的子堵住另一侧。', blurbEn: "The rook checks down the file, a bishop holds the corner, the king's own piece blocks the other side." },
   opera: { nameZh: '歌剧院杀', nameEn: 'Opera Mate',
     blurbZh: '车在底线贴着王将军，象从远处保护它。', blurbEn: 'A rook mates next to the king on its back rank, protected from afar by a bishop.' },
-  boden: { nameZh: '博登杀', nameEn: "Boden's Mate",
+  boden: { lessonId: 'boden', nameZh: '博登杀', nameEn: "Boden's Mate",
     blurbZh: '两只象在交叉的斜线上，将死被自己的子堵住的王。', blurbEn: 'Two bishops on crossing diagonals mate a king hemmed in by its own pieces.' },
-  'double-bishop': { nameZh: '双象杀', nameEn: 'Double Bishop Mate',
+  'double-bishop': { lessonId: 'boden', nameZh: '双象杀', nameEn: 'Double Bishop Mate',
     blurbZh: '两只象在相邻的平行斜线上，一个将军，一个封退路。', blurbEn: 'Two bishops on neighbouring parallel diagonals: one checks, the other cuts off the escape.' },
   damiano: { nameZh: '达米亚诺杀', nameEn: "Damiano's Mate",
     blurbZh: '兵站在王的正前方第二格护住后，后从边线斜角贴身将死。', blurbEn: 'A pawn two squares in front of the king protects the queen as it mates from the edge file beside it.' },
@@ -587,18 +587,18 @@ export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
     blurbZh: '受保护的后正面贴身将军，王身后两个斜角被自己的子堵住。', blurbEn: "A protected queen checks face to face; the two squares diagonally behind the king hold its own men." },
   dovetail: { nameZh: '鸽尾杀', nameEn: 'Dovetail Mate',
     blurbZh: '受保护的后斜着贴身将军，后够不到的两格被王自己的子堵住。', blurbEn: "A protected queen checks from a diagonal; the two squares it can't reach hold the king's own men." },
-  ladder: { nameZh: '双车杀', nameEn: 'Ladder Mate (Two Rooks)',
+  ladder: { lessonId: 'ladder', nameZh: '双车杀', nameEn: 'Ladder Mate (Two Rooks)',
     blurbZh: '两辆车在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'Two rooks on neighbouring lines: one checks along the edge, the other seals the next line.' },
-  'queen-ladder': { nameZh: '梯子杀', nameEn: 'Ladder Mate',
+  'queen-ladder': { lessonId: 'ladder', nameZh: '梯子杀', nameEn: 'Ladder Mate',
     blurbZh: '后和另一个重子在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'A queen and another heavy piece on neighbouring lines: one checks along the edge, one seals the next line.' },
-  'back-rank': { nameZh: '底线杀', nameEn: 'Back-Rank Mate',
+  'back-rank': { lessonId: 'back-rank', nameZh: '底线杀', nameEn: 'Back-Rank Mate',
     blurbZh: '王被自己的兵挡在底线，车或后沿底线将死。', blurbEn: 'The king is walled in by its own pawns, and a rook or queen mates along the back rank.',
     quipEn: 'Players call the missing escape square "luft": air.' },
-  corridor: { nameZh: '走廊杀', nameEn: 'Corridor Mate',
+  corridor: { lessonId: 'back-rank', nameZh: '走廊杀', nameEn: 'Corridor Mate',
     blurbZh: '王被自己的子夹在一条走廊里，车或后顺着走廊将死。', blurbEn: "The king's own pieces wall it into a corridor and a rook or queen mates along it." },
-  'kq-mate': { nameZh: '王后杀王', nameEn: 'King and Queen Mate',
+  'kq-mate': { lessonId: 'kq-mate', nameZh: '王后杀王', nameEn: 'King and Queen Mate',
     blurbZh: '基本杀法：王和后配合，把单王逼到边上将死。', blurbEn: 'Basic mate: king and queen drive the lone king to the edge.' },
-  'kr-box': { nameZh: '王车杀王', nameEn: 'King and Rook Box Mate',
+  'kr-box': { lessonId: 'kr-box', nameZh: '王车杀王', nameEn: 'King and Rook Box Mate',
     blurbZh: '基本杀法：车把王关进越来越小的方框，王来帮忙。', blurbEn: 'Basic mate: the rook shrinks the box, the king helps, and the lone king is mated on the edge.' },
 }
 

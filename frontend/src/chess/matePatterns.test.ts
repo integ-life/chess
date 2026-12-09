@@ -205,13 +205,13 @@ describe('mate patterns: near-miss negatives (real mates, one element changed)',
 })
 
 describe('mate patterns: table, coverage and overlaps', () => {
-  it('every pattern has names, a short blurb, no lesson link, and positive + negative fixtures', () => {
+  it('every pattern has names, a short blurb, a well-formed lesson link when present, and positive + negative fixtures', () => {
     const han = (s: string) => (s.match(/\p{Script=Han}/gu) ?? []).length
     for (const [id, info] of Object.entries(MATE_PATTERNS) as [MatePatternId, (typeof MATE_PATTERNS)[MatePatternId]][]) {
       expect(info.nameZh && info.nameEn, id).toBeTruthy()
       expect(han(info.blurbZh), `${id} blurbZh`).toBeLessThanOrEqual(40)
       expect(info.blurbEn.length, `${id} blurbEn`).toBeLessThanOrEqual(110)
-      expect(info.lessonId, id).toBeUndefined()
+      if (info.lessonId !== undefined) expect(info.lessonId, id).toMatch(/^[a-z][a-z-]*$/) // resolved against course/mates.ts in mates.test.ts
       expect(POSITIVE.some((f) => f.expect === id), `positive ${id}`).toBe(true)
       if (id !== 'kr-box') expect(NEGATIVE.some((f) => f.not === id), `negative ${id}`).toBe(true) // its material rule is shared with kq-mate
     }
