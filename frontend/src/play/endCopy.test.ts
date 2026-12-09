@@ -57,6 +57,11 @@ describe('endCopy', () => {
       expect(endStatusLine(end(kind, 'b', null), en)).toBe(headline)
     }
   })
+  it('an aborted online game shows no score and says why', () => {
+    const a = endCopy(end('ongoing', 'r', 'b', { status: 'finished', result: '*', resultReason: 'aborted' }), en, { finalTurn: 'r' })
+    expect(a).toMatchObject({ headline: 'Game aborted', score: '', tone: 'draw' })
+    expect(a.sub).toMatch(/two minutes/)
+  })
   it('writes the scoresheet move in SAN with the move number', () => {
     const pos = fromFEN('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4')
     expect(scoresheetMove(pos, moveFromICCS('h5f7'), 7)).toBe('4. Qxf7#')

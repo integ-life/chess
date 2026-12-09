@@ -9,7 +9,9 @@ import {
   resumeOnlineMatch,
   resignOnlineMatch,
   startOnlineMatch,
+  onlineDrawAction,
 } from '../api/client'
+import { drawOfferView } from '../play/drawOffer'
 import { listPublicGames } from '../api/client'
 import type { OnlineMatch } from '../api/client'
 import type { Game } from '../api/client'
@@ -208,6 +210,8 @@ export default function PlayPage() {
   const [saveOpen, setSaveOpen] = useState(false)
   const [savedGameId, setSavedGameId] = useState<string | null>(null)
   const [confirmResign, setConfirmResign] = useState(false)
+  // batch B: the ply at which this client offered a draw, per match (one offer per side per move)
+  const [myDrawOffer, setMyDrawOffer] = useState<{ matchId: string; ply: number } | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -551,6 +555,19 @@ export default function PlayPage() {
       setOnlineError(err instanceof Error ? err.message : String(err))
     }
   }
+
+  async function drawOnline(action: 'offer' | 'accept' | 'decline') {
+    if (!onlineMatch) return
+    if (action === 'offer') setMyDrawOffer({ matchId: onlineMatch.id, ply: onlineMatch.moves.length + 1 })
+    try {
+      setOnlineMatch(await onlineDrawAction(onlineMatch.id, action))
+    } catch (err) {
+      setOnlineError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  const drawView = drawOfferView(onlineMatch, myDrawOffer && myDrawOffer.matchId === onlineMatch?.id ? myDrawOffer.ply : null)
+  // the server removes an aborted game (no first move in time): nothing to review
+  const onlineAborted = onlineMatch?.resultReason === 'aborted'
 
   const displayPositions = onlineLine?.positions ?? positions
   const displayMoves = onlineLine?.moves ?? moves
@@ -976,8 +993,8 @@ export default function PlayPage() {
         {onlineMatch ? (
           onlineMatch.status === 'finished' ? (
             <>
-              <span className="rounded-md bg-amber-50 px-3 py-1 text-sm text-gray-600">{text.autoSaved}</span>
-              {onlineSavedGameId && !resultCardShown && (
+              {!onlineAborted && <span className="rounded-md bg-amber-50 px-3 py-1 text-sm text-gray-600">{text.autoSaved}</span>}
+              {onlineSavedGameId && !resultCardShown && !onlineAborted && (
                 <button
                   className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
                   onClick={() => navigate(`/games/${onlineSavedGameId}?remote=1`)}
@@ -1005,14 +1022,33 @@ export default function PlayPage() {
                 {text.keepPlaying}
               </button>
             </div>
+          ) : drawView === 'incoming' ? (
+            <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label={text.drawOfferIncoming} data-testid="draw-offer-incoming">
+              <span className="font-medium text-amber-900">{text.drawOfferIncoming}</span>
+              <button className="rounded-md bg-amber-700 px-3 py-1 text-sm font-medium text-white hover:bg-amber-800" onClick={() => void drawOnline('accept')} type="button">
+                {text.acceptDraw}
+              </button>
+              <button className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100" onClick={() => void drawOnline('decline')} type="button">
+                {text.declineDraw}
+              </button>
+            </div>
           ) : (
-            <button
-              className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
-              onClick={() => setConfirmResign(true)}
-              type="button"
-            >
-              {text.resign}
-            </button>
+            <>
+              <button
+                className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+                onClick={() => setConfirmResign(true)}
+                type="button"
+              >
+                {text.resign}
+              </button>
+              {drawView === 'can-offer' && (
+                <button className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100" onClick={() => void drawOnline('offer')} type="button" data-testid="offer-draw">
+                  {text.offerDraw}
+                </button>
+              )}
+              {drawView === 'offered' && <span className="text-xs text-gray-600" role="status">{text.drawOfferSent}</span>}
+              {drawView === 'declined' && <span className="text-xs text-gray-600" role="status">{text.drawDeclined}</span>}
+            </>
           )
         ) : (
           <>
@@ -1079,7 +1115,7 @@ export default function PlayPage() {
             flipped={flipped}
             primary={
               onlineMatch
-                ? onlineSavedGameId && onlineMatch.status === 'finished'
+                ? onlineSavedGameId && onlineMatch.status === 'finished' && !onlineAborted
                   ? { label: text.reviewGame, onClick: () => navigate(`/games/${onlineSavedGameId}?remote=1`) }
                   : null
                 : draftPersisted && draftGameId

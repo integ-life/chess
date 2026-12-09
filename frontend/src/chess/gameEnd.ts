@@ -9,7 +9,8 @@ import { opposite } from './types'
 
 export type { DrawReason } from './draw'
 
-export type EndKind = 'checkmate' | 'stalemate' | DrawReason | 'resign' | 'timeout' | 'draw-agreement' | 'unknown'
+/** 'aborted': the server cancelled an online game nobody started (no result, nothing saved). */
+export type EndKind = 'checkmate' | 'stalemate' | DrawReason | 'resign' | 'timeout' | 'draw-agreement' | 'aborted' | 'unknown'
 
 /** Board status of a whole line: the kernel status, or the automatic draw that ended it. */
 export type LineStatus = GameStatus | DrawReason
@@ -76,6 +77,7 @@ export function resolveGameEnd(
   if (reason === 'resign' || reason === 'timeout') return make(reason, winnerFromResult(match.result))
   if (reason === 'draw-agreement' || reason === 'draw' || reason === 'agreement') return make('draw-agreement', null)
   if (SERVER_DRAW_REASONS[reason]) return make(SERVER_DRAW_REASONS[reason], null)
+  if (reason === 'aborted') return make('aborted', null)
   if (reason === 'checkmate' || reason === 'stalemate') {
     // the server claims a board end the local position does not show: never stamp it
     console.warn(`gameEnd: server says ${reason} but the local position is ${localStatus}`)

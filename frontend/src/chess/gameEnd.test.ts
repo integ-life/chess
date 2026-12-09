@@ -32,7 +32,7 @@ describe('resolveGameEnd', () => {
     expect(resolveGameEnd('ongoing', 'r', 10, null, finished('0-1', 'resign'), 'r')).toMatchObject({ kind: 'resign', winner: 'b', viewer: 'loser' })
     expect(resolveGameEnd('ongoing', 'r', 10, null, finished('1-0', 'timeout'), 'r')).toMatchObject({ kind: 'timeout', winner: 'r', viewer: 'winner' })
     expect(resolveGameEnd('ongoing', 'r', 10, null, finished('1/2-1/2', 'draw-agreement'), 'r')).toMatchObject({ kind: 'draw-agreement', winner: null, viewer: 'neutral' })
-    expect(resolveGameEnd('ongoing', 'r', 10, null, finished('0-1', 'aborted'), 'r')).toMatchObject({ kind: 'unknown', winner: null })
+    expect(resolveGameEnd('ongoing', 'r', 10, null, finished('0-1', 'mystery'), 'r')).toMatchObject({ kind: 'unknown', winner: null })
     expect(resolveGameEnd('ongoing', 'r', 10, null, finished('*'), 'r')?.kind).toBe('unknown')
   })
 
@@ -64,6 +64,7 @@ describe('resolveGameEnd', () => {
     expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'fifty-move'), 'r')?.kind).toBe('fifty-move')
     expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'insufficient-material'), 'r')).toMatchObject({ kind: 'insufficient-material', winner: null })
     expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'agreement'), 'r')?.kind).toBe('draw-agreement')
+    expect(resolveGameEnd('ongoing', 'r', 0, null, finished('*', 'aborted'), 'r')).toMatchObject({ kind: 'aborted', winner: null, viewer: 'neutral' })
   })
 
   it('resolveGameEndLine reads repetition from the whole line', () => {

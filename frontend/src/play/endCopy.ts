@@ -43,7 +43,7 @@ export function scoresheetMove(before: Position, move: Move, ply: number): strin
 }
 
 export function scoreFor(end: GameEnd): string {
-  if (end.kind === 'unknown') return ''
+  if (end.kind === 'unknown' || end.kind === 'aborted') return ''
   if (end.winner === 'r') return '1–0'
   if (end.winner === 'b') return '0–1'
   return '½–½'
@@ -82,6 +82,8 @@ export function endCopy(
       return { headline: text.drawFiftyMove, sub: text.drawFiftyMoveWhy, score, tone, quip: '' }
     case 'insufficient-material':
       return { headline: text.drawInsufficient, sub: text.drawInsufficientWhy, score, tone, quip: '' }
+    case 'aborted':
+      return { headline: text.gameAborted, sub: text.gameAbortedWhy, score: '', tone: 'draw', quip: '' }
   }
   return { headline: text.gameOver, sub: after, score: '', tone: 'draw', quip: '' }
 }

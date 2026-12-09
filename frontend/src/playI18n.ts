@@ -245,8 +245,25 @@ const drawMessages: Record<Locale, DrawMessages> = {
   ko: { drawThreefold: '3회 동형 반복으로 무승부', drawThreefoldWhy: '같은 국면이 세 번째로 나왔어요', drawFiftyMove: '50수 규칙으로 무승부', drawFiftyMoveWhy: '양측 50수 동안 잡기도 폰 이동도 없었어요', drawInsufficient: '기물 부족으로 무승부', drawInsufficientWhy: '어느 쪽도 체크메이트할 기물이 남아 있지 않아요' },
 }
 
+/** Online draw offers and aborted games (batch B). */
+export interface OfferMessages {
+  offerDraw: string; drawOfferSent: string; drawOfferIncoming: string; acceptDraw: string; declineDraw: string
+  drawDeclined: string; gameAborted: string; gameAbortedWhy: string
+}
+
+const offerMessages: Record<Locale, OfferMessages> = {
+  'zh-CN': { offerDraw: '提和', drawOfferSent: '已提和，等待对手回应', drawOfferIncoming: '对手提议和棋', acceptDraw: '同意和棋', declineDraw: '拒绝', drawDeclined: '对手拒绝了和棋。走一步之后可以再提和。', gameAborted: '对局已取消', gameAbortedWhy: '白方两分钟内没有走第一步，这局不计入记录' },
+  en: { offerDraw: 'Offer draw', drawOfferSent: 'Draw offered. Waiting for your opponent.', drawOfferIncoming: 'Your opponent offers a draw', acceptDraw: 'Accept draw', declineDraw: 'Decline', drawDeclined: 'Draw declined. You can offer again after your next move.', gameAborted: 'Game aborted', gameAbortedWhy: 'White did not move within two minutes, so the game was not recorded' },
+  es: { offerDraw: 'Ofrecer tablas', drawOfferSent: 'Tablas ofrecidas. Esperando a tu rival.', drawOfferIncoming: 'Tu rival ofrece tablas', acceptDraw: 'Aceptar tablas', declineDraw: 'Rechazar', drawDeclined: 'Tablas rechazadas. Puedes volver a ofrecerlas tras tu próxima jugada.', gameAborted: 'Partida anulada', gameAbortedWhy: 'Las blancas no movieron en dos minutos, así que la partida no se registró' },
+  fr: { offerDraw: 'Proposer la nulle', drawOfferSent: 'Nulle proposée. En attente de votre adversaire.', drawOfferIncoming: 'Votre adversaire propose la nulle', acceptDraw: 'Accepter la nulle', declineDraw: 'Refuser', drawDeclined: 'Nulle refusée. Vous pourrez la reproposer après votre prochain coup.', gameAborted: 'Partie annulée', gameAbortedWhy: 'Les Blancs n’ont pas joué dans les deux minutes, la partie n’a pas été enregistrée' },
+  de: { offerDraw: 'Remis anbieten', drawOfferSent: 'Remis angeboten. Warte auf den Gegner.', drawOfferIncoming: 'Dein Gegner bietet Remis an', acceptDraw: 'Remis annehmen', declineDraw: 'Ablehnen', drawDeclined: 'Remis abgelehnt. Nach deinem nächsten Zug kannst du es erneut anbieten.', gameAborted: 'Partie abgebrochen', gameAbortedWhy: 'Weiß hat innerhalb von zwei Minuten nicht gezogen, die Partie wurde nicht gespeichert' },
+  id: { offerDraw: 'Tawarkan remis', drawOfferSent: 'Remis ditawarkan. Menunggu lawan.', drawOfferIncoming: 'Lawan menawarkan remis', acceptDraw: 'Terima remis', declineDraw: 'Tolak', drawDeclined: 'Remis ditolak. Anda bisa menawarkan lagi setelah langkah berikutnya.', gameAborted: 'Partai dibatalkan', gameAbortedWhy: 'Putih tidak melangkah dalam dua menit, jadi partai tidak dicatat' },
+  ja: { offerDraw: '引き分けを提案', drawOfferSent: '引き分けを提案しました。相手の返事を待っています。', drawOfferIncoming: '相手が引き分けを提案しています', acceptDraw: '引き分けに同意', declineDraw: '断る', drawDeclined: '引き分けは断られました。次の手を指したあとに再提案できます。', gameAborted: '対局は中止されました', gameAbortedWhy: '白が2分以内に初手を指さなかったため、記録されません' },
+  ko: { offerDraw: '무승부 제안', drawOfferSent: '무승부를 제안했어요. 상대의 응답을 기다리는 중이에요.', drawOfferIncoming: '상대가 무승부를 제안했어요', acceptDraw: '무승부 수락', declineDraw: '거절', drawDeclined: '무승부가 거절됐어요. 다음 수를 둔 뒤 다시 제안할 수 있어요.', gameAborted: '대국이 취소됐어요', gameAbortedWhy: '백이 2분 안에 첫 수를 두지 않아 기록되지 않았어요' },
+}
+
 export const playMessages: Record<Locale, PlayText> =Object.fromEntries(
-  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l] }]),
+  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l], ...offerMessages[l] }]),
 ) as Record<Locale, PlayText>
 
-export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages
+export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages & OfferMessages

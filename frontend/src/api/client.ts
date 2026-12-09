@@ -208,3 +208,8 @@ export function playOnlineMove(id: string, move: string): Promise<OnlineMatch> {
 export function resignOnlineMatch(id: string): Promise<OnlineMatch> {
   return request(`/online/matches/${id}/resign`, { method: 'POST' })
 }
+
+/** Draw by agreement: offer (accepts a standing offer from the opponent), accept or decline. */
+export function onlineDrawAction(id: string, action: 'offer' | 'accept' | 'decline'): Promise<OnlineMatch> {
+  return request(`/online/matches/${id}/draw/${action}`, { method: 'POST' })
+}
