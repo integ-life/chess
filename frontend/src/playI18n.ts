@@ -1,4 +1,5 @@
 import type { Locale } from './i18n'
+import { resumeMessages, type ResumeMessages } from './play/resumeI18n'
 
 export interface PlayMessages {
   game: string; history: string; newGame: string; vsComputer: string; twoPlayers: string
@@ -263,7 +264,7 @@ const offerMessages: Record<Locale, OfferMessages> = {
 }
 
 export const playMessages: Record<Locale, PlayText> =Object.fromEntries(
-  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l], ...offerMessages[l] }]),
+  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l], ...offerMessages[l], ...resumeMessages[l] }]),
 ) as Record<Locale, PlayText>
 
-export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages & OfferMessages
+export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages & OfferMessages & ResumeMessages

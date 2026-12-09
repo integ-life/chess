@@ -9,8 +9,9 @@ import { opposite } from './types'
 
 export type { DrawReason } from './draw'
 
-/** 'aborted': the server cancelled an online game nobody started (no result, nothing saved). */
-export type EndKind = 'checkmate' | 'stalemate' | DrawReason | 'resign' | 'timeout' | 'draw-agreement' | 'aborted' | 'unknown'
+/** 'aborted': the server cancelled an online game nobody started (no result, nothing saved).
+ *  'abandoned': a player left an online game and stayed away past the reconnect grace; the opponent claimed it. */
+export type EndKind = 'checkmate' | 'stalemate' | DrawReason | 'resign' | 'timeout' | 'abandoned' | 'draw-agreement' | 'aborted' | 'unknown'
 
 /** Board status of a whole line: the kernel status, or the automatic draw that ended it. */
 export type LineStatus = GameStatus | DrawReason
@@ -74,7 +75,7 @@ export function resolveGameEnd(
   if (!match && isDrawReason(localStatus)) return make(localStatus, null)
   if (!match || match.status !== 'finished') return null
   const reason = match.resultReason ?? ''
-  if (reason === 'resign' || reason === 'timeout') return make(reason, winnerFromResult(match.result))
+  if (reason === 'resign' || reason === 'timeout' || reason === 'abandoned') return make(reason, winnerFromResult(match.result))
   if (reason === 'draw-agreement' || reason === 'draw' || reason === 'agreement') return make('draw-agreement', null)
   if (SERVER_DRAW_REASONS[reason]) return make(SERVER_DRAW_REASONS[reason], null)
   if (reason === 'aborted') return make('aborted', null)

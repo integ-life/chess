@@ -45,6 +45,9 @@ import {
   moveCountLabel, resultLabel, sideName,
 } from '../play/playLabels'
 import SaveGameSheet from '../play/SaveGameSheet'
+import ContinueGameCard from '../play/ContinueGameCard'
+import OpponentAwayBanner from '../play/OpponentAwayBanner'
+import { abandonSavedLocalGame, resumeSavedLocalGame, useSavedLocalGame } from '../play/useActiveGame'
 
 type PlayTab = 'game' | 'history'
 type HistoryScope = 'mine' | 'public'
@@ -217,6 +220,7 @@ export default function PlayPage() {
   const navigate = useNavigate()
   const online = useSyncStore((s) => s.online)
   const user = useAuthStore((s) => s.user)
+  const savedLocalGame = useSavedLocalGame(user?.id)
   const startedContinuation = useRef<string | null>(null)
   const savedBranchLine = useRef<string | null>(null)
   const notifiedMatchId = useRef<string | null>(null)
@@ -256,18 +260,24 @@ export default function PlayPage() {
     if (roomCodeParam || continuationFen || lab) return
     attemptedResume.current = true
     let cancelled = false
+    let settled = false
     void resumeOnlineMatch()
       .then((next) => {
+        settled = true
         if (cancelled || !next) return
         setOnlineMatch(next)
         setOnlineError(null)
         setRoomCodeInput(next.roomCode ?? '')
       })
       .catch((err) => {
+        settled = true
         if (!cancelled) setOnlineError(err instanceof Error ? err.message : String(err))
       })
     return () => {
       cancelled = true
+      // interrupted before the answer landed (StrictMode re-run, a dependency change): let the next run retry,
+      // or the game in progress would never come back
+      if (!settled) attemptedResume.current = false
     }
   }, [continuationFen, lab, localGameStarted, online, onlineMatch, roomCodeParam])
 
@@ -1091,14 +1101,25 @@ export default function PlayPage() {
   )
 
   const top = onlineMatch
-    ? <OnlineClockBar match={onlineMatch} text={text} />
+    ? <><OpponentAwayBanner match={onlineMatch} text={text} onUpdate={setOnlineMatch} /><OnlineClockBar match={onlineMatch} text={text} /></>
     : !preview && config.mode === 'ai'
       ? <BotStrip name={botName} thinking={thinking} text={text} />
       : null
 
+  // a game vs the computer interrupted by a reload / closed tab (play/activeGame.ts)
+  const continueCard = preview && savedLocalGame && !matching && !roomCodeParam && !continuationFen && !lab ? (
+    <ContinueGameCard
+      game={savedLocalGame}
+      text={text}
+      onContinue={() => { if (resumeSavedLocalGame(savedLocalGame)) { setLocalGameStarted(true); setSetupOpen(false) } }}
+      onAbandon={() => abandonSavedLocalGame(user?.id)}
+    />
+  ) : null
+
   return (
     <div>
       {tabs}
+      {continueCard}
       {onlineWaiting ? (
         waitingPanel
       ) : (

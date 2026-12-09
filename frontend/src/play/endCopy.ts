@@ -74,6 +74,9 @@ export function endCopy(
     case 'timeout':
       if (!end.winner) break
       return { headline: pick(text.timeoutWin, text.timeoutLoss, fillMessage(text.timeoutNeutral, { loser })), sub: end.viewer === 'neutral' ? joinSub(fillMessage(text.sideWins, { side: winner }), after) : after, score, tone, quip: '' }
+    case 'abandoned':
+      if (!end.winner) break
+      return { headline: pick(text.abandonedWin, text.abandonedLoss, fillMessage(text.abandonedNeutral, { loser })), sub: end.viewer === 'neutral' ? joinSub(fillMessage(text.sideWins, { side: winner }), after) : after, score, tone, quip: '' }
     case 'draw-agreement':
       return { headline: text.drawAgreed, sub: after, score, tone, quip: '' }
     case 'threefold':
@@ -96,6 +99,6 @@ function joinSub(a: string, b: string): string {
 export function endStatusLine(end: GameEnd | null, text: PlayText): string {
   if (!end) return text.gameOver
   const c = endCopy(end, text, { finalTurn: end.winner === 'r' ? 'b' : 'r' })
-  if (end.kind === 'resign' || end.kind === 'timeout') return end.viewer === 'neutral' ? joinSub(c.headline, fillMessage(text.sideWins, { side: end.winner === 'r' ? text.white : text.black })) : c.headline
+  if (end.kind === 'resign' || end.kind === 'timeout' || end.kind === 'abandoned') return end.viewer === 'neutral' ? joinSub(c.headline, fillMessage(text.sideWins, { side: end.winner === 'r' ? text.white : text.black })) : c.headline
   return c.headline
 }

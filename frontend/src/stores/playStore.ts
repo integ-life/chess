@@ -35,6 +35,19 @@ export interface Score {
   engine?: EngineConfig
 }
 
+/** An interrupted game vs the computer, replayed (play/activeGame.ts). */
+export interface ResumableGame {
+  config: PlayConfig
+  initialFen: string
+  positions: Position[]
+  moves: Move[]
+  draftGameId: string | null
+  draftTitle: string
+  draftCreatedAt: number | null
+  draftNamed: boolean
+  draftPublic: boolean
+}
+
 /** Local games are auto-saved from the second half-move on, or at once when the player saves them. */
 export const AUTO_SAVE_MIN_PLIES = 2
 
@@ -69,6 +82,8 @@ interface PlayState {
   start: (config: PlayConfig, options?: PlayStartOptions) => void
   playUser: (m: Move) => void
   undo: () => void
+  /** Continue a game vs the computer that was interrupted (reload, closed tab): play/activeGame.ts. */
+  resume: (game: ResumableGame) => void
   /** Save (or rename / share) this game's single library record. Returns its id. */
   saveDraft: (opts: { title: string; isPublic: boolean }) => Promise<string | null>
 }
@@ -265,6 +280,25 @@ export const usePlayStore = create<PlayState>((set, get) => {
         lastScore: null,
       })
       void syncDraft()
+    },
+    resume: (game) => {
+      // offline now: the in-browser bot finishes the game; a game that already used it keeps it
+      const config: PlayConfig = { ...game.config, localBot: !!game.config.localBot || offlineNow() }
+      set((s) => ({
+        ...initial(game.initialFen),
+        positions: game.positions,
+        moves: game.moves,
+        config,
+        gameId: s.gameId + 1,
+        draftGameId: game.draftGameId ?? crypto.randomUUID(),
+        draftTitle: game.draftTitle,
+        draftCreatedAt: game.draftCreatedAt ?? Date.now(),
+        draftNamed: game.draftNamed,
+        draftPublic: game.draftPublic,
+        draftPersisted: shouldPersistDraft(game.moves.length, game.draftNamed),
+      }))
+      reportedStart = get().gameId // a resumed game is not a new game_start
+      void maybeRequestAI() // the computer was to move when the game was interrupted
     },
     saveDraft: async ({ title, isPublic }) => {
       const { draftGameId, draftTitle } = get()

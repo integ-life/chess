@@ -10,6 +10,8 @@ import { BOARD_THEMES, useBoardThemeStore } from './stores/boardThemeStore'
 import type { BoardTheme } from './stores/boardThemeStore'
 import { LanguagePicker, useI18n } from './i18n'
 import { boardThemeTranslations } from './boardThemeTranslations'
+import ActiveGameBanner from './play/ActiveGameBanner'
+import { installLocalGamePersistence } from './play/useActiveGame'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -57,6 +59,9 @@ export default function App() {
   useEffect(() => {
     void loadCurrentUser().then(initSync)
   }, [])
+
+  // a game vs the computer survives a reload (play/activeGame.ts)
+  useEffect(() => installLocalGamePersistence(), [])
 
   useEffect(() => {
     document.documentElement.dataset.boardTheme = theme
@@ -171,6 +176,7 @@ export default function App() {
         </div>
       </header>
       </div>
+      <ActiveGameBanner />
       {showChangelogNotice && (
         <div className="app-changelog-notice border-b border-amber-200 bg-white">
           <div className="app-changelog-notice__row mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-2 text-sm">

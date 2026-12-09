@@ -164,6 +164,34 @@ export interface OnlineMatch {
   drawOfferedBy?: 'r' | 'b'
   result: string
   resultReason?: string
+  /** server clock (unix ms) when this snapshot was made */
+  serverTimeMs?: number
+  /** games vs a person: the opponent left the board (no poll for 15 s); they may come back */
+  opponentAway?: boolean
+  /** unix ms: the opponent's last sign of life */
+  opponentAwaySinceMs?: number
+  /** unix ms: from then on the viewer may claim the win (POST …/claim) */
+  opponentClaimAtMs?: number
+}
+
+/** GET /api/online/active: the player's online game in progress, for the app shell; null when none. */
+export interface ActiveOnlineGame {
+  id: string
+  opponentType: 'human' | 'bot'
+  botLevel?: number
+  opponent: string
+  playerColor: 'r' | 'b' | ''
+  turn: 'r' | 'b'
+  moveCount: number
+}
+
+export function getActiveOnlineGame(): Promise<ActiveOnlineGame | null> {
+  return request<ActiveOnlineGame | null>('/online/active')
+}
+
+/** End a game vs a person whose opponent stayed away past the grace period: the caller wins. */
+export function claimOnlineMatch(id: string): Promise<OnlineMatch> {
+  return request(`/online/matches/${id}/claim`, { method: 'POST' })
 }
 
 export interface OnlineTimeControl {
