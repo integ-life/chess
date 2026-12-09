@@ -64,8 +64,8 @@ type onlineMatch struct {
 	Result       string
 	ResultReason string
 	// DrawOfferedBy is "r" or "b" while that side's draw offer stands. DrawOfferPly records, per
-	// colour, the move count at that side's last offer, so a declined offer cannot be repeated
-	// before the offering side has moved again.
+	// colour, the ply of that side's last offer, so a declined offer cannot be repeated until
+	// another move has been played.
 	DrawOfferedBy     string
 	RedDrawOfferPly   int
 	BlackDrawOfferPly int
@@ -436,8 +436,8 @@ func (s *Server) handleOnlineResign(w http.ResponseWriter, r *http.Request) {
 
 // Draw by agreement. A player offers a draw; the opponent accepts or declines it, and making a
 // move instead of answering declines it too. Offering while the opponent's offer stands accepts
-// it. A side may offer again only after it has moved since its last offer. The computer does not
-// take draw offers.
+// it. Each side may offer at most once per ply, so after a decline it can offer again once
+// either side has moved. The computer does not take draw offers.
 func (s *Server) handleOnlineDrawOffer(w http.ResponseWriter, r *http.Request) {
 	s.handleOnlineDraw(w, r, "offer")
 }
