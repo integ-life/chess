@@ -72,6 +72,9 @@ export interface Game {
   engineName?: string
   sourceUrl?: string
   analyzedAt?: number
+  /** a side played by a computer: absent = a person, 0 = the in-browser bot, 1-10 = the server engine level */
+  redBotLevel?: number | null
+  blackBotLevel?: number | null
   createdAt: number
   updatedAt: number
   deleted: boolean
@@ -153,6 +156,12 @@ export interface OnlineMatch {
   blackTimeMs: number
   incrementMs: number
   waitingUntil?: number
+  /** false until White's first move: the clocks only start then */
+  clockRunning?: boolean
+  /** unix ms; a game in which White has not moved by then is aborted (resultReason 'aborted') */
+  firstMoveDeadline?: number
+  /** 'r' or 'b' while that side's draw offer stands (POST …/draw/offer, …/draw/accept, …/draw/decline) */
+  drawOfferedBy?: 'r' | 'b'
   result: string
   resultReason?: string
 }

@@ -24,8 +24,10 @@ var levels = [11]struct {
 	{"go depth 8", 3, 120},               // 6
 	{"go depth 10 movetime 800", 3, 80},  // 7
 	{"go depth 14 movetime 1500", 2, 40}, // 8
-	{"go movetime 2500", 1, 0},           // 9
-	{"go movetime 4000", 1, 0},           // 10
+	// 9 and 10 search at full strength for a fixed time. 10 used to think for 4 s, which felt
+	// stuck on a phone (audit 2026-12-09); about 2 s keeps it far stronger than any club player.
+	{"go movetime 1500", 1, 0}, // 9
+	{"go movetime 2000", 1, 0}, // 10
 }
 
 const MaxLevel = 10

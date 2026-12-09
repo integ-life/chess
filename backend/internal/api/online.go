@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math/rand"
 	"net/http"
 	"slices"
@@ -12,14 +11,23 @@ import (
 	"sync"
 	"time"
 
-	"chess/backend/internal/store"
 	"chess/backend/internal/chess"
+	"chess/backend/internal/store"
 )
 
 const (
 	onlineInitialTimeMs = int64(10 * 60 * 1000)
 	defaultIncrementMs  = int64(15 * 1000)
 	defaultBotAfterMs   = int64(8 * 1000)
+	// firstMoveWindow: the clocks start at White's first move; a game in which White has not moved
+	// by then is aborted (no result, nothing saved) so that neither side is stuck in it.
+	firstMoveWindow = 2 * time.Minute
+	// botPlayerName is the stored display fallback for the server engine. Clients identify the bot
+	// by opponentType/botLevel (matches) or redBotLevel/blackBotLevel (games), never by this name.
+	botPlayerName = "Stockfish"
+	// resultReasonDrawAgreement matches the frontend's gameEnd vocabulary.
+	resultReasonDrawAgreement = "draw-agreement"
+	resultReasonAborted       = "aborted"
 )
 
 type onlineHub struct {
@@ -30,8 +38,8 @@ type onlineHub struct {
 }
 
 type onlinePlayer struct {
-	UserID   int64         `json:"-"`
-	Username string        `json:"username"`
+	UserID   int64       `json:"-"`
+	Username string      `json:"username"`
 	Color    chess.Color `json:"-"`
 }
 
@@ -50,12 +58,20 @@ type onlineMatch struct {
 	RedTimeMs    int64
 	BlackTimeMs  int64
 	IncrementMs  int64
-	LastTick     time.Time
+	LastTick     time.Time // zero until White's first move: the clock is not running
+	StartedAt    time.Time // when both players were seated
 	WaitingUntil time.Time
 	Result       string
 	ResultReason string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// DrawOfferedBy is "r" or "b" while that side's draw offer stands. DrawOfferPly records, per
+	// colour, the move count at that side's last offer, so a declined offer cannot be repeated
+	// before the offering side has moved again.
+	DrawOfferedBy     string
+	RedDrawOfferPly   int
+	BlackDrawOfferPly int
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	persistedAt       int64 // updated_at of the last saved game rows (unix ms)
 }
 
 type startOnlineMatchRequest struct {
@@ -91,9 +107,13 @@ type onlineMatchSnapshot struct {
 	BlackTimeMs    int64                `json:"blackTimeMs"`
 	IncrementMs    int64                `json:"incrementMs"`
 	LastTickMs     int64                `json:"lastTickMs"`
+	StartedAtMs    int64                `json:"startedAtMs,omitempty"`
 	WaitingUntilMs int64                `json:"waitingUntilMs"`
 	Result         string               `json:"result"`
 	ResultReason   string               `json:"resultReason"`
+	DrawOfferedBy  string               `json:"drawOfferedBy,omitempty"`
+	RedDrawPly     int                  `json:"redDrawOfferPly,omitempty"`
+	BlackDrawPly   int                  `json:"blackDrawOfferPly,omitempty"`
 	CreatedAtMs    int64                `json:"createdAtMs"`
 	UpdatedAtMs    int64                `json:"updatedAtMs"`
 }
@@ -116,8 +136,13 @@ type onlineMatchResponse struct {
 	BlackTimeMs  int64    `json:"blackTimeMs"`
 	IncrementMs  int64    `json:"incrementMs"`
 	WaitingUntil int64    `json:"waitingUntil,omitempty"`
-	Result       string   `json:"result"`
-	ResultReason string   `json:"resultReason,omitempty"`
+	// ClockRunning is false until White's first move; FirstMoveDeadline (unix ms) is when the
+	// game is aborted if White has still not moved.
+	ClockRunning      bool   `json:"clockRunning"`
+	FirstMoveDeadline int64  `json:"firstMoveDeadline,omitempty"`
+	DrawOfferedBy     string `json:"drawOfferedBy,omitempty"`
+	Result            string `json:"result"`
+	ResultReason      string `json:"resultReason,omitempty"`
 }
 
 func newOnlineHub() *onlineHub {
@@ -191,10 +216,8 @@ func (s *Server) handleJoinOnlineRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "room is already full")
 		return
 	}
-	m.Status = "active"
 	m.Black = onlinePlayer{UserID: user.ID, Username: user.Username, Color: chess.Black}
-	m.LastTick = time.Now()
-	m.UpdatedAt = m.LastTick
+	m.activate(time.Now())
 	hub.persistMatchLocked(m, s)
 	hub.persistOnlineStateLocked(m, s)
 	writeJSON(w, http.StatusOK, m.responseFor(user.ID))
@@ -224,11 +247,9 @@ func (s *Server) handleStartOnlineMatch(w http.ResponseWriter, r *http.Request) 
 	if hub.waiting != nil && hub.waiting.Red.UserID != user.ID {
 		m := hub.waiting
 		hub.waiting = nil
-		m.Status = "active"
 		m.OpponentType = "human"
 		m.Black = onlinePlayer{UserID: user.ID, Username: user.Username, Color: chess.Black}
-		m.LastTick = time.Now()
-		m.UpdatedAt = m.LastTick
+		m.activate(time.Now())
 		hub.persistMatchLocked(m, s)
 		hub.persistOnlineStateLocked(m, s)
 		writeJSON(w, http.StatusOK, m.responseFor(user.ID))
@@ -413,6 +434,93 @@ func (s *Server) handleOnlineResign(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, m.responseFor(user.ID))
 }
 
+// Draw by agreement. A player offers a draw; the opponent accepts or declines it, and making a
+// move instead of answering declines it too. Offering while the opponent's offer stands accepts
+// it. A side may offer again only after it has moved since its last offer. The computer does not
+// take draw offers.
+func (s *Server) handleOnlineDrawOffer(w http.ResponseWriter, r *http.Request) {
+	s.handleOnlineDraw(w, r, "offer")
+}
+
+func (s *Server) handleOnlineDrawAccept(w http.ResponseWriter, r *http.Request) {
+	s.handleOnlineDraw(w, r, "accept")
+}
+
+func (s *Server) handleOnlineDrawDecline(w http.ResponseWriter, r *http.Request) {
+	s.handleOnlineDraw(w, r, "decline")
+}
+
+func (s *Server) handleOnlineDraw(w http.ResponseWriter, r *http.Request, action string) {
+	user := currentUser(r)
+	hub := s.onlineHub()
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	m, ok := hub.matchForUserOrRestoreLocked(r.PathValue("id"), user.ID, s)
+	if !ok {
+		writeError(w, http.StatusNotFound, "match not found")
+		return
+	}
+	now := time.Now()
+	hub.tickLocked(m, now, s)
+	if m.Status != "active" {
+		writeError(w, http.StatusConflict, "game is not in progress")
+		return
+	}
+	if m.OpponentType == "bot" {
+		writeError(w, http.StatusConflict, "the computer does not accept draw offers")
+		return
+	}
+	me := m.responseFor(user.ID).PlayerColor
+	opponent := "r"
+	if me == "r" {
+		opponent = "b"
+	}
+	if action == "offer" && m.DrawOfferedBy == opponent {
+		action = "accept"
+	}
+	switch action {
+	case "offer":
+		if m.DrawOfferedBy == me {
+			writeJSON(w, http.StatusOK, m.responseFor(user.ID))
+			return
+		}
+		ply := len(m.Moves) + 1
+		last := &m.RedDrawOfferPly
+		if me == "b" {
+			last = &m.BlackDrawOfferPly
+		}
+		if *last == ply {
+			writeError(w, http.StatusConflict, "make a move before offering a draw again")
+			return
+		}
+		*last = ply
+		m.DrawOfferedBy = me
+	case "accept":
+		if m.DrawOfferedBy != opponent {
+			writeError(w, http.StatusConflict, "no draw offer to accept")
+			return
+		}
+		m.Status = "finished"
+		m.Result = "1/2-1/2"
+		m.ResultReason = resultReasonDrawAgreement
+		m.DrawOfferedBy = ""
+		if m.RoomCode != "" {
+			delete(hub.rooms, m.RoomCode)
+		}
+		m.UpdatedAt = now
+		hub.persistMatchLocked(m, s)
+	case "decline":
+		if m.DrawOfferedBy != opponent {
+			writeError(w, http.StatusConflict, "no draw offer to decline")
+			return
+		}
+		m.DrawOfferedBy = ""
+	}
+	m.UpdatedAt = now
+	hub.persistOnlineStateLocked(m, s)
+	writeJSON(w, http.StatusOK, m.responseFor(user.ID))
+}
+
 func (s *Server) onlineMatchForRequest(w http.ResponseWriter, r *http.Request, userID int64) (*onlineMatch, bool) {
 	hub := s.onlineHub()
 	hub.mu.Lock()
@@ -433,14 +541,12 @@ func (hub *onlineHub) expireWaitingLocked(now time.Time, s *Server) {
 	}
 	m := hub.waiting
 	hub.waiting = nil
-	m.Status = "active"
 	m.OpponentType = "bot"
 	if m.BotLevel <= 0 {
 		m.BotLevel = 3
 	}
-	m.Black = onlinePlayer{Username: fmt.Sprintf("电脑(%d级)", m.BotLevel), Color: chess.Black}
-	m.LastTick = now
-	m.UpdatedAt = now
+	m.Black = onlinePlayer{Username: botPlayerName, Color: chess.Black}
+	m.activate(now)
 	hub.persistMatchLocked(m, s)
 	hub.persistOnlineStateLocked(m, s)
 }
@@ -480,7 +586,47 @@ func (hub *onlineHub) matchForUserOrRestoreLocked(id string, userID int64, s *Se
 	return m, true
 }
 
+// activate seats both players. The clocks stay stopped until White's first move.
+func (m *onlineMatch) activate(now time.Time) {
+	m.Status = "active"
+	m.StartedAt = now
+	m.LastTick = time.Time{}
+	m.UpdatedAt = now
+}
+
+func (m *onlineMatch) firstMoveDeadline() time.Time {
+	if m.Status != "active" || len(m.Moves) > 0 || m.StartedAt.IsZero() {
+		return time.Time{}
+	}
+	return m.StartedAt.Add(firstMoveWindow)
+}
+
+// abortLocked ends a game that never started: no result, and the empty saved records are removed.
+func (hub *onlineHub) abortLocked(m *onlineMatch, now time.Time, s *Server) {
+	m.Status = "finished"
+	m.Result = ""
+	m.ResultReason = resultReasonAborted
+	m.DrawOfferedBy = ""
+	m.UpdatedAt = now
+	if hub.waiting == m {
+		hub.waiting = nil
+	}
+	if m.RoomCode != "" {
+		delete(hub.rooms, m.RoomCode)
+	}
+	for _, p := range []onlinePlayer{m.Red, m.Black} {
+		if p.UserID != 0 {
+			_ = s.Store.DeleteGame(p.UserID, m.ID+"-"+strconv.FormatInt(p.UserID, 10), now.UnixMilli())
+		}
+	}
+	hub.persistOnlineStateLocked(m, s)
+}
+
 func (hub *onlineHub) tickLocked(m *onlineMatch, now time.Time, s *Server) {
+	if deadline := m.firstMoveDeadline(); !deadline.IsZero() && !now.Before(deadline) {
+		hub.abortLocked(m, now, s)
+		return
+	}
 	if m.Status != "active" || m.LastTick.IsZero() {
 		return
 	}
@@ -518,6 +664,10 @@ func (hub *onlineHub) tickLocked(m *onlineMatch, now time.Time, s *Server) {
 
 func (hub *onlineHub) applyMoveLocked(m *onlineMatch, move chess.Move, s *Server) {
 	mover := m.Position.Turn
+	if m.DrawOfferedBy != "" && m.DrawOfferedBy != colorName(mover) {
+		// moving instead of accepting declines the opponent's offer
+		m.DrawOfferedBy = ""
+	}
 	m.Position.Apply(move)
 	m.Moves = append(m.Moves, move.ICCS())
 	if mover == chess.Red {
@@ -558,7 +708,10 @@ func boardEndResult(reason string, toMove chess.Color) string {
 }
 
 func (hub *onlineHub) persistMatchLocked(m *onlineMatch, s *Server) {
-	now := time.Now().UnixMilli()
+	// UpsertGame only applies a strictly newer updated_at, so two writes in one millisecond (a
+	// move and the end of the game) must still get increasing stamps.
+	now := max(time.Now().UnixMilli(), m.persistedAt+1)
+	m.persistedAt = now
 	players := []onlinePlayer{m.Red}
 	if m.Black.UserID != 0 {
 		players = append(players, m.Black)
@@ -570,9 +723,10 @@ func (hub *onlineHub) persistMatchLocked(m *onlineMatch, s *Server) {
 		id := m.ID + "-" + strconv.FormatInt(p.UserID, 10)
 		moves, _ := json.Marshal(m.Moves)
 		g := &store.Game{
-			ID:          id,
-			UserID:      p.UserID,
-			Title:       "在线对局 " + time.UnixMilli(now).Format("2006-01-02"),
+			ID:     id,
+			UserID: p.UserID,
+			// A language-neutral title (the game date); clients may show a localized one instead.
+			Title:       m.CreatedAt.Format("2006-01-02"),
 			RedPlayer:   m.Red.Username,
 			BlackPlayer: m.Black.Username,
 			Result:      resultOrOngoing(m.Result),
@@ -582,6 +736,10 @@ func (hub *onlineHub) persistMatchLocked(m *onlineMatch, s *Server) {
 			CreatedAt:   m.CreatedAt.UnixMilli(),
 			UpdatedAt:   now,
 			Deleted:     false,
+		}
+		if m.OpponentType == "bot" && m.Black.UserID == 0 {
+			level := m.BotLevel
+			g.BlackBotLevel = &level
 		}
 		ensureGameTree(g)
 		_, _ = s.Store.UpsertGame(g)
@@ -638,7 +796,15 @@ func (hub *onlineHub) restoreRecordLocked(record *store.OnlineMatchRecord, s *Se
 	}
 	now := time.Now()
 	if m.Status == "active" {
-		m.LastTick = now
+		// time while the server was down is not charged; before White's first move no clock runs
+		if len(m.Moves) > 0 {
+			m.LastTick = now
+		} else {
+			m.LastTick = time.Time{}
+			if m.StartedAt.IsZero() {
+				m.StartedAt = now
+			}
+		}
 		m.UpdatedAt = now
 	}
 	hub.matches[m.ID] = m
@@ -685,10 +851,15 @@ func (hub *onlineHub) restoreLegacyGameLocked(userID int64, username string, s *
 		RedTimeMs:    onlineInitialTimeMs,
 		BlackTimeMs:  onlineInitialTimeMs,
 		IncrementMs:  defaultIncrementMs,
-		LastTick:     now,
+		StartedAt:    now,
 		CreatedAt:    time.UnixMilli(game.CreatedAt),
 		UpdatedAt:    now,
 	}
+	if len(moves) > 0 {
+		m.LastTick = now
+	}
+	store.FillBotLevelsFromLegacyNames(game)
+	blackIsBot := game.BlackBotLevel != nil || strings.HasPrefix(game.BlackPlayer, "电脑")
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = now
 	}
@@ -703,7 +874,7 @@ func (hub *onlineHub) restoreLegacyGameLocked(userID int64, username string, s *
 		if row.BlackPlayer == game.BlackPlayer {
 			if row.UserID == userID {
 				m.Black = onlinePlayer{UserID: userID, Username: username, Color: chess.Black}
-			} else if !strings.HasPrefix(row.BlackPlayer, "电脑") {
+			} else if !blackIsBot {
 				m.Black = onlinePlayer{UserID: row.UserID, Username: row.BlackPlayer, Color: chess.Black}
 			}
 		}
@@ -720,9 +891,13 @@ func (hub *onlineHub) restoreLegacyGameLocked(userID int64, username string, s *
 			m.Black.UserID = userID
 		}
 	}
-	if strings.HasPrefix(m.Black.Username, "电脑") {
+	if blackIsBot {
+		// the field decides; the "电脑" prefix is only kept for rows saved before the field existed
 		m.OpponentType = "bot"
 		m.BotLevel = 3
+		if game.BlackBotLevel != nil && *game.BlackBotLevel > 0 {
+			m.BotLevel = *game.BlackBotLevel
+		}
 	}
 	if m.Red.UserID != userID && m.Black.UserID != userID {
 		return nil
@@ -777,26 +952,33 @@ func (m *onlineMatch) responseFor(userID int64) onlineMatchResponse {
 	if !m.WaitingUntil.IsZero() && m.Status == "waiting" {
 		waitingUntil = m.WaitingUntil.UnixMilli()
 	}
+	drawOfferedBy := ""
+	if m.Status == "active" {
+		drawOfferedBy = m.DrawOfferedBy
+	}
 	return onlineMatchResponse{
-		ID:           m.ID,
-		RoomCode:     m.RoomCode,
-		Status:       m.Status,
-		OpponentType: m.OpponentType,
-		BotLevel:     m.BotLevel,
-		BotThinking:  m.BotThinking,
-		PlayerColor:  playerColor,
-		Turn:         colorName(m.Position.Turn),
-		InitialFEN:   m.InitialFEN,
-		FEN:          m.Position.FEN(),
-		Moves:        nonNilMoves(m.Moves),
-		RedPlayer:    m.Red.Username,
-		BlackPlayer:  m.Black.Username,
-		RedTimeMs:    m.RedTimeMs,
-		BlackTimeMs:  m.BlackTimeMs,
-		IncrementMs:  m.IncrementMs,
-		WaitingUntil: waitingUntil,
-		Result:       resultOrOngoing(m.Result),
-		ResultReason: m.ResultReason,
+		ID:                m.ID,
+		RoomCode:          m.RoomCode,
+		Status:            m.Status,
+		OpponentType:      m.OpponentType,
+		BotLevel:          m.BotLevel,
+		BotThinking:       m.BotThinking,
+		PlayerColor:       playerColor,
+		Turn:              colorName(m.Position.Turn),
+		InitialFEN:        m.InitialFEN,
+		FEN:               m.Position.FEN(),
+		Moves:             nonNilMoves(m.Moves),
+		RedPlayer:         m.Red.Username,
+		BlackPlayer:       m.Black.Username,
+		RedTimeMs:         m.RedTimeMs,
+		BlackTimeMs:       m.BlackTimeMs,
+		IncrementMs:       m.IncrementMs,
+		WaitingUntil:      waitingUntil,
+		ClockRunning:      m.Status == "active" && !m.LastTick.IsZero(),
+		FirstMoveDeadline: timeToUnixMilli(m.firstMoveDeadline()),
+		DrawOfferedBy:     drawOfferedBy,
+		Result:            resultOrOngoing(m.Result),
+		ResultReason:      m.ResultReason,
 	}
 }
 
@@ -896,9 +1078,13 @@ func matchSnapshot(m *onlineMatch) onlineMatchSnapshot {
 		BlackTimeMs:    m.BlackTimeMs,
 		IncrementMs:    m.IncrementMs,
 		LastTickMs:     timeToUnixMilli(m.LastTick),
+		StartedAtMs:    timeToUnixMilli(m.StartedAt),
 		WaitingUntilMs: timeToUnixMilli(m.WaitingUntil),
 		Result:         m.Result,
 		ResultReason:   m.ResultReason,
+		DrawOfferedBy:  m.DrawOfferedBy,
+		RedDrawPly:     m.RedDrawOfferPly,
+		BlackDrawPly:   m.BlackDrawOfferPly,
 		CreatedAtMs:    timeToUnixMilli(m.CreatedAt),
 		UpdatedAtMs:    timeToUnixMilli(m.UpdatedAt),
 	}
@@ -933,21 +1119,29 @@ func matchFromSnapshot(raw string) (*onlineMatch, error) {
 			Username: snap.Black.Username,
 			Color:    parseColor(snap.Black.Color),
 		},
-		RedTimeMs:    snap.RedTimeMs,
-		BlackTimeMs:  snap.BlackTimeMs,
-		IncrementMs:  snap.IncrementMs,
-		LastTick:     unixMilliToTime(snap.LastTickMs),
-		WaitingUntil: unixMilliToTime(snap.WaitingUntilMs),
-		Result:       snap.Result,
-		ResultReason: snap.ResultReason,
-		CreatedAt:    unixMilliToTime(snap.CreatedAtMs),
-		UpdatedAt:    unixMilliToTime(snap.UpdatedAtMs),
+		RedTimeMs:         snap.RedTimeMs,
+		BlackTimeMs:       snap.BlackTimeMs,
+		IncrementMs:       snap.IncrementMs,
+		LastTick:          unixMilliToTime(snap.LastTickMs),
+		StartedAt:         unixMilliToTime(snap.StartedAtMs),
+		WaitingUntil:      unixMilliToTime(snap.WaitingUntilMs),
+		Result:            snap.Result,
+		ResultReason:      snap.ResultReason,
+		DrawOfferedBy:     snap.DrawOfferedBy,
+		RedDrawOfferPly:   snap.RedDrawPly,
+		BlackDrawOfferPly: snap.BlackDrawPly,
+		CreatedAt:         unixMilliToTime(snap.CreatedAtMs),
+		UpdatedAt:         unixMilliToTime(snap.UpdatedAtMs),
 	}
 	if m.InitialFEN == "" {
 		m.InitialFEN = chess.StartFEN
 	}
 	if m.OpponentType == "" {
 		m.OpponentType = "human"
+	}
+	if m.OpponentType == "bot" && m.Black.UserID == 0 {
+		// snapshots saved before 2026-12-09 carry the old Chinese bot name
+		m.Black.Username = botPlayerName
 	}
 	if m.Status == "" {
 		m.Status = "active"

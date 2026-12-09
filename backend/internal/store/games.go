@@ -31,9 +31,14 @@ type Game struct {
 	CreatedAt     int64           `json:"createdAt"`
 	UpdatedAt     int64           `json:"updatedAt"`
 	Deleted       bool            `json:"deleted"`
+	// RedBotLevel / BlackBotLevel mark a side played by a computer: nil = a person, 0 = the
+	// in-browser offline bot, 1-10 = the server engine at that level. The player name is only a
+	// display fallback; clients render a localized name from these fields.
+	RedBotLevel   *int `json:"redBotLevel,omitempty"`
+	BlackBotLevel *int `json:"blackBotLevel,omitempty"`
 }
 
-const gameCols = "id, user_id, title, red_player, black_player, result, initial_fen, moves, tree, source, is_public, category, collection, opening, quality_score, average_loss_cp, blunder_count, engine_name, source_url, source_version, analyzed_at, created_at, updated_at, deleted"
+const gameCols = "id, user_id, title, red_player, black_player, result, initial_fen, moves, tree, source, is_public, category, collection, opening, quality_score, average_loss_cp, blunder_count, engine_name, source_url, source_version, analyzed_at, created_at, updated_at, deleted, red_bot_level, black_bot_level"
 
 func normalizeGame(g *Game) {
 	if len(g.Moves) == 0 || string(g.Moves) == "null" {
@@ -49,7 +54,8 @@ func scanGame(row rowScanner) (Game, error) {
 	err := row.Scan(&g.ID, &g.UserID, &g.Title, &g.RedPlayer, &g.BlackPlayer, &g.Result,
 		&g.InitialFEN, &moves, &tree, &g.Source, &g.IsPublic, &g.Category, &g.Collection,
 		&g.Opening, &g.QualityScore, &g.AverageLossCP, &g.BlunderCount, &g.EngineName,
-		&g.SourceURL, &g.SourceVersion, &g.AnalyzedAt, &g.CreatedAt, &g.UpdatedAt, &g.Deleted)
+		&g.SourceURL, &g.SourceVersion, &g.AnalyzedAt, &g.CreatedAt, &g.UpdatedAt, &g.Deleted,
+		&g.RedBotLevel, &g.BlackBotLevel)
 	if err != nil {
 		return g, err
 	}
@@ -177,18 +183,21 @@ func (s *Store) OngoingOnlineGamesByMatchID(matchID string) ([]Game, error) {
 // UpsertGame LWW：仅当来者 updated_at 更新时应用；返回是否应用
 func (s *Store) UpsertGame(g *Game) (bool, error) {
 	normalizeGame(g)
+	FillBotLevelsFromLegacyNames(g)
 	res, err := s.DB.Exec(`
-		INSERT INTO games (`+gameCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		INSERT INTO games (`+gameCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET
 			user_id=excluded.user_id,
 			title=excluded.title, red_player=excluded.red_player, black_player=excluded.black_player,
 			result=excluded.result, initial_fen=excluded.initial_fen, moves=excluded.moves, tree=excluded.tree,
-			source=excluded.source, is_public=excluded.is_public, updated_at=excluded.updated_at, deleted=excluded.deleted
+			source=excluded.source, is_public=excluded.is_public, updated_at=excluded.updated_at, deleted=excluded.deleted,
+			red_bot_level=COALESCE(excluded.red_bot_level, games.red_bot_level),
+			black_bot_level=COALESCE(excluded.black_bot_level, games.black_bot_level)
 		WHERE games.user_id = excluded.user_id AND excluded.updated_at > games.updated_at`,
 		g.ID, g.UserID, g.Title, g.RedPlayer, g.BlackPlayer, g.Result,
 		g.InitialFEN, string(g.Moves), string(g.Tree), g.Source, g.IsPublic, g.Category, g.Collection,
 		g.Opening, g.QualityScore, g.AverageLossCP, g.BlunderCount, g.EngineName, g.SourceURL,
-		g.SourceVersion, g.AnalyzedAt, g.CreatedAt, g.UpdatedAt, g.Deleted)
+		g.SourceVersion, g.AnalyzedAt, g.CreatedAt, g.UpdatedAt, g.Deleted, g.RedBotLevel, g.BlackBotLevel)
 	if err != nil {
 		return false, err
 	}
@@ -207,7 +216,7 @@ func (s *Store) ImportedGameState(id string) (version string, analyzed bool, err
 func (s *Store) UpsertImportedGame(g *Game) error {
 	normalizeGame(g)
 	_, err := s.DB.Exec(`
-		INSERT INTO games (`+gameCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		INSERT INTO games (`+gameCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET
 			title=excluded.title, red_player=excluded.red_player, black_player=excluded.black_player,
 			result=excluded.result, initial_fen=excluded.initial_fen, moves=excluded.moves,
@@ -221,7 +230,7 @@ func (s *Store) UpsertImportedGame(g *Game) error {
 		g.ID, int64(0), g.Title, g.RedPlayer, g.BlackPlayer, g.Result, g.InitialFEN,
 		string(g.Moves), "", g.Source, true, g.Category, g.Collection, g.Opening,
 		g.QualityScore, g.AverageLossCP, g.BlunderCount, g.EngineName, g.SourceURL,
-		g.SourceVersion, g.AnalyzedAt, g.CreatedAt, g.UpdatedAt, false)
+		g.SourceVersion, g.AnalyzedAt, g.CreatedAt, g.UpdatedAt, false, nil, nil)
 	return err
 }
 

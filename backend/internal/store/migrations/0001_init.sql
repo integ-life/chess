@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS games (
   analyzed_at  INTEGER NOT NULL DEFAULT 0,
   created_at   INTEGER NOT NULL,              -- unix ms
   updated_at   INTEGER NOT NULL,
-  deleted      INTEGER NOT NULL DEFAULT 0
+  deleted      INTEGER NOT NULL DEFAULT 0,
+  red_bot_level   INTEGER,                    -- NULL = human; 0 = in-browser bot; 1-10 = server engine level
+  black_bot_level INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS explorations (

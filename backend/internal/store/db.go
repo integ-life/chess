@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"log"
 
 	_ "modernc.org/sqlite"
 )
@@ -29,6 +30,14 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(migration); err != nil {
 		db.Close()
 		return nil, err
+	}
+	n, err := backfillBotLevels(db)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	if n > 0 {
+		log.Printf("store: filled bot levels on %d games from legacy player names", n)
 	}
 	return &Store{DB: db}, nil
 }
@@ -59,6 +68,11 @@ func migrateExistingDB(db *sql.DB) error {
 	}
 	for _, column := range gameColumns {
 		if err := addColumnIfMissing(db, "games", column.name, column.definition); err != nil {
+			return err
+		}
+	}
+	for _, column := range []string{"red_bot_level", "black_bot_level"} {
+		if err := addColumnIfMissing(db, "games", column, "INTEGER"); err != nil {
 			return err
 		}
 	}

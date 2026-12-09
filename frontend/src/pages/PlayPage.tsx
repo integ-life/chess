@@ -921,7 +921,7 @@ export default function PlayPage() {
                 >
                   <p className="truncate font-medium text-amber-950">{displayGameTitle(game.title, game.createdAt, locale, text)}</p>
                   <p className="mt-1 text-sm text-gray-600">
-                    {sideName(game.redPlayer, 'r', text)} vs {sideName(game.blackPlayer, 'b', text)} · {moveCountLabel(game.moves.length, text)} ·{' '}
+                    {sideName(game.redPlayer, 'r', text, game.redBotLevel)} vs {sideName(game.blackPlayer, 'b', text, game.blackBotLevel)} · {moveCountLabel(game.moves.length, text)} ·{' '}
                     {resultLabel(game.result, text)}
                   </p>
                   {historyScope === 'public' && (
