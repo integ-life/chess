@@ -927,7 +927,15 @@ export default function PlayPage() {
                   ? { label: text.reviewGame, onClick: () => navigate(`/games/${draftGameId}`) }
                   : { label: text.saveGame, onClick: () => void saveGame() }
             }
-            secondary={{ label: text.newGame, onClick: () => (onlineMatch ? setOnlineMatch(null) : start(config)) }}
+            secondary={{
+              label: text.newGame,
+              onClick: () => {
+                if (!onlineMatch) { start(config); return }
+                // leave the finished room: drop ?room= too, or the join effect would re-join it at once
+                setOnlineMatch(null)
+                if (roomCodeParam) navigate('/play', { replace: true })
+              },
+            }}
           />
         </div>
 

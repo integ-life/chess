@@ -2204,9 +2204,9 @@ html:not(.has-session):not(.no-public) #root:empty { min-height: 57px; }
 
 /* check: a red radial square under the king (readable on every theme). Check: one hit, then rest. Mate: two flashes. */
 .board-check-sq { opacity: .78; }
-.board-check-sq--hit { animation: board-check-hit 280ms ease-out both; }
+.board-check-sq--hit { animation: board-check-hit 280ms ease-out var(--chk-at, 0ms) both; }
 @keyframes board-check-hit { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: .78; } }
-.board-check-sq--mate { animation: board-check-flash 280ms ease-out 2 both, board-check-rest 1ms linear 560ms forwards; }
+.board-check-sq--mate { animation: board-check-flash 280ms ease-out var(--chk-at, 0ms) 2 both, board-check-rest 1ms linear calc(var(--chk-at, 0ms) + 560ms) forwards; }
 @keyframes board-check-flash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: .15; } }
 @keyframes board-check-rest { to { opacity: .78; } }
 .board-still-sq { fill: none; stroke: #94a3b8; stroke-width: 6; stroke-dasharray: 12 10; animation: mate-fade-in 300ms ease-out 300ms both; }

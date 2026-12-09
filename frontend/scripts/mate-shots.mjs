@@ -188,6 +188,13 @@ async function localMate(browser, { id, view, device = PHONE, deviceName = 'phon
     await ctx.close()
     return
   }
+  if (isMate) {
+    // the mate flash: two pulses (opacity drops to ~.15 between them), then rests at .78
+    await freezeAll(page)
+    const op = []
+    for (const t of [300, 520, 700, 900]) { await seek(page, t); op.push(await page.evaluate(() => getComputedStyle(document.querySelector('.board-check-sq')).opacity)) }
+    console.log('  check-square opacity at 300/520/700/900 ms:', op.join(' / '))
+  }
   const fr = await frames(page, isMate ? MATE_FRAMES : QUIET_FRAMES)
   const pat = await settleAndPattern(page, { pattern: isMate })
   await sheet(browser, name, `${name} — final move at 0 ms; pattern drawing starts when the plate lifts`, [
@@ -199,7 +206,7 @@ async function localMate(browser, { id, view, device = PHONE, deviceName = 'phon
   await ctx.close()
 }
 
-async function onlineScenario(browser, { name, device = PHONE, before, after, act = 'poll', flipped = false, framesAt = MATE_FRAMES, waitFor = '.mate-overlay', pattern = true }) {
+async function onlineScenario(browser, { name, device = PHONE, before, after, act = 'poll', flipped = false, framesAt = MATE_FRAMES, waitFor = '.mate-overlay', pattern = true, thenNewGame = false }) {
   if (FILTER && !FILTER.test(name)) return
   console.log(name)
   const { ctx, page } = await newPage(browser, device)
@@ -228,6 +235,29 @@ async function onlineScenario(browser, { name, device = PHONE, before, after, ac
   ])
   await seek(page, 5000)
   save(`${name}-page`, await page.screenshot({ fullPage: true }))
+  if (thenNewGame) {
+    await page.getByRole('button', { name: 'New game' }).first().click()
+    await page.waitForTimeout(400)
+    const boards = await page.locator('svg.chess-board').count()
+    console.log('  after "New game" in a finished room: url', new URL(page.url()).hash, '| boards on page:', boards)
+    save(`${name}-after-new-game`, await page.screenshot({ fullPage: true }))
+  }
+  await ctx.close()
+}
+
+async function fairPlayChip(browser) {
+  const name = 'online-live-human-chip-name-only-phone'
+  if (FILTER && !FILTER.test(name)) return
+  console.log(name)
+  const { ctx, page } = await newPage(browser, PHONE)
+  const live = onlineMatch({ fen: START, moves: ['e2e4', 'c7c5', 'g1f3', 'd7d6', 'a2a3'], status: 'active', playerColor: 'b', turn: 'b' })
+  await stubApi(page, { resume: live, poll: live })
+  await page.goto(`${BASE}#/play?room=LAB`)
+  await page.locator('.opening-chip').first().waitFor()
+  const tag = await page.locator('.opening-chip').first().evaluate((el) => el.tagName)
+  const marker = await page.locator('.move-exit').count()
+  console.log('  live human game: chip element', tag, '(expect SPAN) | out-of-book markers:', marker, '(expect 0)')
+  save(name, await page.screenshot({ fullPage: true }))
   await ctx.close()
 }
 
@@ -267,14 +297,14 @@ async function review(browser, device, deviceName) {
   // walk through the opening: chip appears, deepens, goes grey
   const cells = []
   for (const step of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    await page.locator('table span').nth(step - 1).click()
+    await page.locator('table span.cursor-pointer').nth(step - 1).click()
     await page.waitForTimeout(120)
     const card = page.locator('.moves-header').first()
     cells.push({ label: `step ${step}`, png: await card.screenshot() })
   }
   await sheet(browser, `${name}-chip-steps`, `${name} — opening chip by step (Philidor → out of book)`, cells, 4)
   // short version: one step back from the end, then one step forward
-  await page.locator('table span').last().click()
+  await page.locator('table span.cursor-pointer').last().click()
   await page.waitForTimeout(150)
   await pauseClock(page)
   await page.keyboard.press('ArrowLeft')
@@ -343,6 +373,17 @@ try {
     before: onlineMatch({ fen: mid, moves: [], status: 'active', playerColor: 'r', turn: 'r', redTimeMs: 900 }),
     after: onlineMatch({ fen: mid, moves: [], status: 'finished', playerColor: 'r', turn: 'r', result: '0-1', reason: 'timeout', redTimeMs: 0 }),
   })
+  await onlineScenario(browser, {
+    name: 'online-timeout-spectator-neutral-phone', framesAt: QUIET_FRAMES, waitFor: '.result-card', pattern: false,
+    before: onlineMatch({ fen: mid, moves: [], status: 'active', playerColor: '', turn: 'r', redTimeMs: 900 }),
+    after: onlineMatch({ fen: mid, moves: [], status: 'finished', playerColor: '', turn: 'r', result: '0-1', reason: 'timeout', redTimeMs: 0 }),
+  })
+  await onlineScenario(browser, {
+    name: 'online-timeout-winner-phone', framesAt: QUIET_FRAMES, waitFor: '.result-card', pattern: false, thenNewGame: true,
+    before: onlineMatch({ fen: mid, moves: [], status: 'active', playerColor: 'b', turn: 'r', redTimeMs: 900 }),
+    after: onlineMatch({ fen: mid, moves: [], status: 'finished', playerColor: 'b', turn: 'r', result: '0-1', reason: 'timeout', redTimeMs: 0 }),
+  })
+  await fairPlayChip(browser)
   await reloadFinished(browser)
 
   // review with the opening chip

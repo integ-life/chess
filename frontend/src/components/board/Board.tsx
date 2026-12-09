@@ -123,7 +123,7 @@ export default function Board({ position, lastMove, moveColor, onMove, flipped, 
             <rect
               key={`chk-${key}`} x={x} y={y} width="100" height="100" fill={`url(#${uid}-chk)`}
               className={`board-check-sq${slide && !slide.reverse ? (check.mate ? ' board-check-sq--mate' : ' board-check-sq--hit') : ''}`}
-              style={slide && !slide.reverse ? { animationDelay: `${ms + 40}ms` } : undefined}
+              style={slide && !slide.reverse ? ({ '--chk-at': `${ms + 40}ms` } as CSSProperties) : undefined}
             />
           )}
           {selected === s && <rect x={x + 4} y={y + 4} width="92" height="92" fill="none" stroke="var(--board-selection)" strokeWidth="8" />}
