@@ -1,4 +1,5 @@
-import { appBuild, changelog } from '../changelog'
+import { appBuild } from '../changelog'
+import { changelogText, visibleEntries } from '../changelogView'
 import { useI18n } from '../i18n'
 
 export default function ChangelogPage() {
@@ -13,20 +14,23 @@ export default function ChangelogPage() {
       </div>
 
       <div className="space-y-4">
-        {changelog.map((entry) => (
-          <article key={entry.version} className="rounded-lg border border-amber-200 bg-white p-4">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="text-base font-semibold text-amber-950">{entry.title}</h3>
-              <span className="text-xs font-medium text-amber-700">{entry.version}</span>
-              <time className="text-xs text-gray-500">{entry.date}</time>
-            </div>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-700">
-              {entry.changes.map((change) => (
-                <li key={change}>{change}</li>
-              ))}
-            </ul>
-          </article>
-        ))}
+        {visibleEntries().map((entry) => {
+          const text = changelogText(entry, locale)
+          return (
+            <article key={entry.version} className="rounded-lg border border-amber-200 bg-white p-4">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 className="text-base font-semibold text-amber-950">{text.title}</h3>
+                <span className="text-xs font-medium text-amber-700">{entry.version}</span>
+                <time className="text-xs text-gray-500">{entry.date}</time>
+              </div>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-700">
+                {text.changes.map((change) => (
+                  <li key={change}>{change}</li>
+                ))}
+              </ul>
+            </article>
+          )
+        })}
       </div>
     </div>
   )

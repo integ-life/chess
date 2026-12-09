@@ -1,11 +1,19 @@
 declare const __APP_VERSION__: string
 declare const __BUILD_TIME__: string
 
-export interface ChangelogEntry {
-  version: string
-  date: string
+export interface ChangelogText {
   title: string
   changes: string[]
+}
+
+/**
+ * `title` and `changes` are English and serve every locale without its own text; `zh` is the Simplified
+ * Chinese text. Entries older than the chess baseline are kept as history but not shown (see changelogView.ts).
+ */
+export interface ChangelogEntry extends ChangelogText {
+  version: string
+  date: string
+  zh?: ChangelogText
 }
 
 export const appBuild = {
@@ -14,46 +22,68 @@ export const appBuild = {
 }
 
 export const changelog: ChangelogEntry[] = [
-  { version: "2026.12.09-mate-moment", date: "2026-12-09", title: "Checkmate moment, named mates and opening names", changes: ["Moves now slide on the board, captured pieces fade out and a check flashes the king's square, in play, online games, the guest board and game review (instant with reduced motion).", "A real checkmate is marked like a scoresheet: a # is penned on the mated king, a CHECKMATE plate appears and a result card under the board circles 1–0 or 0–1, with separate wording for the winner, the loser and onlookers. Resignation tips the king over, a timeout says the flag fell, and stalemate shows a grey ½–½ draw.", "When the mate is a well-known pattern (back-rank, smothered, Anastasia's, Légal's and more), lines and crossed-out escape squares show how it works, with the pattern's name, a one-line explanation and a Replay button.", "The move list shows the opening by its book name as the game goes on; in review it shows where the game left book and, at that move, the usual book moves in standard notation."] },
-  { version: "2026.12.09-stalemate-draw", date: "2026-12-09", title: "Stalemate is a draw", changes: ["Stalemate now shows and saves as a draw (1/2-1/2) in bot, friend and online games instead of a win; online stalemates are also recorded as draws on the server.", "\"Checkmate\" appears only when the final position really is checkmate; a finished game with an unrecognized end reason shows \"Game over\"."] },
-  { version: "2026.12.06-family-061", date: "2026-12-06", title: "Family navigation", changes: ["Remove the retired Context app from the shared product switcher (now 12 products)."] },
-  { version: "2026.12.02-public-pages", date: "2026-12-02", title: "Public puzzles and guest board", changes: ["Visitors without an account can solve five mate-in-one puzzles on the front page and play a full game at /play/ against an easy bot or with a friend on one screen.", "The front page and /play/ now have their own readable text, titles and descriptions; signing in still opens the full app."] },
-  { version: "2026.10.16-family-060", date: "2026-10-16", title: "Family navigation", changes: ["Show the product wordmark and all 13 products in the shared switcher."] },
-  { version: "2026.10.13-theme-translations", date: "2026-10-13", title: "Theme translations", changes: ["Show theme names and descriptions in the selected interface language."] },
-  { version: "2026.10.12-chat-name", date: "2026-10-12", title: "Integ-Chat product name", changes: ["Use the official Integ-Chat name in the shared product switcher."] },
-  { version: "2026.10.12-page-title", date: "2026-10-12", title: "Recognizable page titles", changes: ["Keep the product name and Integ.Life brand in browser tabs across languages."] },
-  { version: "2026.10.12-sharing", date: "2026-10-12", title: "Sharing previews", changes: ["Add a product summary and branded image for search and link sharing."] },
-  { version: "2026.10.11-compact-navigation", date: "2026-10-11", title: "Compact navigation", changes: ["Use the product logo to switch apps and icon controls for language, board appearance and account. Keep descriptions in the product menu."] },
-  { version: "2026.10.11-shared-layout", date: "2026-10-11", title: "Shared Integ.Life navigation", changes: ["Add the family header and categorized app switcher with product logos and descriptions. Preserve board themes, course navigation, offline sync and game controls."] },
-  { version: '2026.09.14-analytics', date: '2026-09-14', title: 'Private page analytics', changes: ['Add independent production page counts without game identifiers, URL parameters or player content.'] },
-  { version: '2026.09.08-pi-backend', date: '2026-09-08', title: '后端迁移到 Raspberry Pi', changes: ['国际象棋 API 已迁移到家庭 Raspberry Pi，通过加密 Tunnel 访问仅监听本机的服务，并保留原 GCE 数据作为回滚备份。'] },
-  { version: '2026.09.07-direct-api', date: '2026-09-07', title: '服务连接优化', changes: ['页面直接连接专用 API 服务，减少转发依赖。'] },
+  { version: "2026.12.09-friendly-errors", date: "2026-12-09", title: "Friendly error pages and a tidier phone header", changes: ["A page that fails to load now shows a short explanation with Reload and Back to the library, in your language, instead of a raw error screen; unknown addresses show \"Page not found\".", "On phones the navigation stays on one row and the update notice is shorter, so the board starts higher on the screen.", "The app name, install name and course title say chess in every language; the version history is shown in Chinese and English.", "In the Quantum Neon theme Black's pieces are violet instead of red, and board coordinates are readable in every theme."], zh: { title: "友好的错误页，手机顶栏更紧凑", changes: ["页面加载失败时，会用你的界面语言说明情况，并提供“重新加载”和“回到棋谱库”，不再出现原始报错页；不存在的地址显示“找不到这个页面”。", "手机上导航保持一行，更新提示更短，棋盘离屏幕顶部更近。", "应用名、安装后的名称和课程标题在所有语言里都是国际象棋；版本历史提供中文和英文。", "“量子霓虹”主题里黑方棋子改为紫色，不再是红色；各主题下的棋盘坐标都清晰可读。"] } },
+  { version: "2026.12.09-mate-moment", date: "2026-12-09", title: "Checkmate moment, named mates and opening names", changes: ["Moves now slide on the board, captured pieces fade out and a check flashes the king's square, in play, online games, the guest board and game review (instant with reduced motion).", "A real checkmate is marked like a scoresheet: a # is penned on the mated king, a CHECKMATE plate appears and a result card under the board circles 1–0 or 0–1, with separate wording for the winner, the loser and onlookers. Resignation tips the king over, a timeout says the flag fell, and stalemate shows a grey ½–½ draw.", "When the mate is a well-known pattern (back-rank, smothered, Anastasia's, Légal's and more), lines and crossed-out escape squares show how it works, with the pattern's name, a one-line explanation and a Replay button.", "The move list shows the opening by its book name as the game goes on; in review it shows where the game left book and, at that move, the usual book moves in standard notation."], zh: { title: "将杀时刻、杀法名称与开局名", changes: ["在对战、在线对局、访客棋盘和复盘中，棋子会滑动到位，被吃的棋子淡出，将军时王所在格闪烁（系统开启“减少动态效果”时直接到位）。", "真正的将杀会像记录纸一样标出：被将死的王上画一个 #，出现“将杀”标牌，棋盘下的结果卡圈出 1–0 或 0–1，胜方、负方和旁观者看到的文字各不相同。认输时王会倒下，超时显示“超时判负”，逼和显示灰色的 ½–½ 和棋。", "如果这步杀是常见杀法（底线杀、闷杀、阿纳斯塔西亚杀、莱加尔杀等），会用连线和划掉的逃跑格说明原理，并显示杀法名称、一句话解释和“重播”按钮。", "着法列表会随对局显示开局的标准名称；复盘时会标出在哪一步脱离开局谱，并在那一步用标准记谱列出常见的谱着。"] } },
+  { version: "2026.12.09-stalemate-draw", date: "2026-12-09", title: "Stalemate is a draw", changes: ["Stalemate now shows and saves as a draw (1/2-1/2) in bot, friend and online games instead of a win; online stalemates are also recorded as draws on the server.", "\"Checkmate\" appears only when the final position really is checkmate; a finished game with an unrecognized end reason shows \"Game over\"."], zh: { title: "逼和判为和棋", changes: ["人机、好友和在线对局中，逼和现在显示并保存为和棋（1/2-1/2），不再算作胜局；在线对局的逼和在服务器上也记为和棋。", "只有最终局面确实是将杀时才显示“将杀”；结束原因无法识别的对局显示“对局结束”。"] } },
+  { version: "2026.12.06-family-061", date: "2026-12-06", title: "Family navigation", changes: ["Remove the retired Context app from the shared product switcher (now 12 products)."], zh: { title: "产品导航", changes: ["共享产品切换器移除已下线的 Context 应用（现为 12 个产品）。"] } },
+  { version: "2026.12.02-public-pages", date: "2026-12-02", title: "Public puzzles and guest board", changes: ["Visitors without an account can solve five mate-in-one puzzles on the front page and play a full game at /play/ against an easy bot or with a friend on one screen.", "The front page and /play/ now have their own readable text, titles and descriptions; signing in still opens the full app."], zh: { title: "公开谜题和访客棋盘", changes: ["没有账号的访客可以在首页做五道一步杀谜题，也可以在 /play/ 和简单电脑或朋友同屏下完整的一局。", "首页和 /play/ 现在有自己的正文、标题和描述；登录后仍进入完整应用。"] } },
+  { version: "2026.10.16-family-060", date: "2026-10-16", title: "Family navigation", changes: ["Show the product wordmark and all 13 products in the shared switcher."], zh: { title: "产品导航", changes: ["共享切换器显示产品字标和全部 13 个产品。"] } },
+  { version: "2026.10.13-theme-translations", date: "2026-10-13", title: "Theme translations", changes: ["Show theme names and descriptions in the selected interface language."], zh: { title: "主题翻译", changes: ["主题名称和说明跟随所选界面语言显示。"] } },
+  { version: "2026.10.12-chat-name", date: "2026-10-12", title: "Integ-Chat product name", changes: ["Use the official Integ-Chat name in the shared product switcher."], zh: { title: "Integ-Chat 产品名", changes: ["共享产品切换器使用正式名称 Integ-Chat。"] } },
+  { version: "2026.10.12-page-title", date: "2026-10-12", title: "Recognizable page titles", changes: ["Keep the product name and Integ.Life brand in browser tabs across languages."], zh: { title: "更好认的页面标题", changes: ["各语言下浏览器标签页都保留产品名和 Integ.Life 品牌。"] } },
+  { version: "2026.10.12-sharing", date: "2026-10-12", title: "Sharing previews", changes: ["Add a product summary and branded image for search and link sharing."], zh: { title: "分享预览", changes: ["为搜索和链接分享添加产品简介和品牌图片。"] } },
+  { version: "2026.10.11-compact-navigation", date: "2026-10-11", title: "Compact navigation", changes: ["Use the product logo to switch apps and icon controls for language, board appearance and account. Keep descriptions in the product menu."], zh: { title: "紧凑导航", changes: ["用产品 Logo 切换应用，语言、棋盘外观和账号改用图标控件；产品菜单中保留说明。"] } },
+  { version: "2026.10.11-shared-layout", date: "2026-10-11", title: "Shared Integ.Life navigation", changes: ["Add the family header and categorized app switcher with product logos and descriptions. Preserve board themes, course navigation, offline sync and game controls."], zh: { title: "统一的 Integ.Life 导航", changes: ["新增产品家族顶栏和分类应用切换器，带产品 Logo 和说明；棋盘主题、课程导航、离线同步和对局控制保持不变。"] } },
+  { version: '2026.09.14-analytics', date: '2026-09-14', title: 'Private page analytics', changes: ['Add independent production page counts without game identifiers, URL parameters or player content.'], zh: { title: '隐私友好的访问统计', changes: ['新增独立的生产环境页面计数，不记录对局编号、网址参数或玩家内容。'] } },
+  { version: '2026.09.08-pi-backend', date: '2026-09-08', title: 'Backend moved to a Raspberry Pi', changes: ['The chess API now runs on a home Raspberry Pi, reached through an encrypted tunnel to a service that listens only locally; the original GCE data is kept as a rollback backup.'], zh: { title: '后端迁移到 Raspberry Pi', changes: ['国际象棋 API 已迁移到家庭 Raspberry Pi，通过加密 Tunnel 访问仅监听本机的服务，并保留原 GCE 数据作为回滚备份。'] } },
+  { version: '2026.09.07-direct-api', date: '2026-09-07', title: 'Faster service connection', changes: ['Pages connect directly to the dedicated API service, with fewer forwarding hops.'], zh: { title: '服务连接优化', changes: ['页面直接连接专用 API 服务，减少转发依赖。'] } },
   {
     version: '2026.08.16-auth-locale-handoff',
     date: '2026-08-16',
-    title: '统一登录页跟随界面语言',
+    title: 'Sign-in page follows the interface language',
     changes: [
-      '从国际象棋进入 Integ.Life 统一登录时，会把当前选择的界面语言安全传给认证服务；中文、英语、西班牙语、法语、德语、印尼语、日语和韩语登录页不再固定显示英文。',
+      'When you go from chess to Integ.Life sign-in, the interface language you chose is passed to the sign-in service, so the sign-in page appears in Chinese, English, Spanish, French, German, Indonesian, Japanese or Korean instead of always in English.',
     ],
+    zh: {
+      title: '统一登录页跟随界面语言',
+      changes: [
+        '从国际象棋进入 Integ.Life 统一登录时，会把当前选择的界面语言安全传给认证服务；中文、英语、西班牙语、法语、德语、印尼语、日语和韩语登录页不再固定显示英文。',
+      ],
+    },
   },
   {
     version: '2026.08.10-login-routing-fix',
     date: '2026-08-10',
-    title: '修复统一登录入口路由',
+    title: 'Sign-in routing fixed',
     changes: [
-      'chess.integ.life 的 /api 请求现在由 Cloudflare Worker 转发到独立国际象棋后端，不再落入 GitHub Pages 404。',
-      '国际象棋后端使用独立 OAuth client、8102 端口与 chess-api.integ.life origin。',
+      'Requests to chess.integ.life/api are now forwarded by a Cloudflare Worker to the dedicated chess backend instead of falling through to a GitHub Pages 404.',
+      'The chess backend uses its own OAuth client, port 8102 and the chess-api.integ.life origin.',
     ],
+    zh: {
+      title: '修复统一登录入口路由',
+      changes: [
+        'chess.integ.life 的 /api 请求现在由 Cloudflare Worker 转发到独立国际象棋后端，不再落入 GitHub Pages 404。',
+        '国际象棋后端使用独立 OAuth client、8102 端口与 chess-api.integ.life origin。',
+      ],
+    },
   },
   {
     version: '2026.08.10-international-chess-foundation',
     date: '2026-08-10',
-    title: '国际象棋项目基线建立',
+    title: 'Chess launches as its own app',
     changes: [
-      '从中国象棋应用的账号、离线同步、对局、推演、棋谱库、课程导航、主题和 PWA 功能建立独立项目。',
-      '棋盘与规则切换为标准 8×8 国际象棋，支持王车易位、吃过路兵、升变、将死与逼和，并采用标准 FEN 和 UCI 着法。',
-      '生产站点配置为 chess.integ.life，人机与分析引擎切换为 Stockfish。',
+      'chess.integ.life starts as a separate project, reusing the accounts, offline sync, games, analysis, library, course navigation, themes and installable app of an earlier Integ.Life board-game app.',
+      'The board and rules are standard 8×8 chess, with castling, en passant, promotion, checkmate and stalemate, using standard FEN and UCI moves.',
+      'The site runs at chess.integ.life, and the bot and analysis engine are Stockfish.',
     ],
+    zh: {
+      title: '国际象棋应用上线',
+      changes: [
+        'chess.integ.life 作为独立项目建立，沿用 Integ.Life 早前一款棋类应用的账号、离线同步、对局、推演、棋谱库、课程导航、主题和可安装应用功能。',
+        '棋盘与规则为标准 8×8 国际象棋，支持王车易位、吃过路兵、升变、将死与逼和，并采用标准 FEN 和 UCI 着法。',
+        '站点地址为 chess.integ.life，人机对战与分析引擎为 Stockfish。',
+      ],
+    },
   },
   {
     version: '2026.08.10-course-translations',

@@ -5,6 +5,7 @@ import { initSync, syncNow, useSyncStore } from './offline/syncQueue'
 import { loadCurrentUser, logout, useAuthStore } from './auth'
 import GuestView from './landing/GuestView'
 import { latestChangelog } from './changelog'
+import { changelogText } from './changelogView'
 import { BOARD_THEMES, useBoardThemeStore } from './stores/boardThemeStore'
 import type { BoardTheme } from './stores/boardThemeStore'
 import { LanguagePicker, useI18n } from './i18n'
@@ -105,6 +106,8 @@ export default function App() {
     setShowChangelogNotice(false)
   }
 
+  const notice = changelogText(latestChangelog, locale)
+
   if (!ready && token) {
     return <div className={`app-shell app-shell--${theme} min-h-screen`} />
   }
@@ -125,8 +128,8 @@ export default function App() {
       <div className="shared-chess-header">
       <FamilyBar product="chess" name="Chess" homeHref="#/" locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} account={{name:user.username, signOutLabel:t('logout'), onSignOut:() => void logout()}} />
       <header className="app-header border-b border-amber-200 bg-amber-100">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-          <nav className="flex gap-1">
+        <div className="app-header__row mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
+          <nav className="app-nav flex gap-1">
             <NavLink to="/" className={navClass} end>
               {t('library')}
             </NavLink>
@@ -145,7 +148,7 @@ export default function App() {
           </nav>
           {installPrompt && (
             <button
-              className="min-h-11 rounded-md bg-amber-700 px-3 py-1.5 text-sm font-medium text-white transition-transform duration-150 ease-out hover:bg-amber-800 active:scale-[0.96]"
+              className="app-install min-h-11 rounded-md bg-amber-700 px-3 py-1.5 text-sm font-medium text-white transition-transform duration-150 ease-out hover:bg-amber-800 active:scale-[0.96]"
               onClick={installApp}
               type="button"
             >
@@ -153,7 +156,7 @@ export default function App() {
             </button>
           )}
           <span
-            className={`flex items-center gap-1.5 text-xs ${
+            className={`app-sync-status flex items-center gap-1.5 text-xs ${
               online ? 'text-green-700' : 'text-gray-500'
             }`}
           >
@@ -162,7 +165,7 @@ export default function App() {
                 syncing ? 'animate-pulse bg-amber-500' : online ? 'bg-green-500' : 'bg-gray-400'
               }`}
             />
-            {syncing ? t('syncing') : online ? t('online') : t('offline')}
+            <span className="app-sync-status__label">{syncing ? t('syncing') : online ? t('online') : t('offline')}</span>
           </span>
 
         </div>
@@ -170,9 +173,9 @@ export default function App() {
       </div>
       {showChangelogNotice && (
         <div className="app-changelog-notice border-b border-amber-200 bg-white">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-2 text-sm">
-            <span className="font-medium text-amber-950">{latestChangelog.title}</span>
-            <span className="text-gray-600">{latestChangelog.changes[0]}</span>
+          <div className="app-changelog-notice__row mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-2 text-sm">
+            <span className="app-changelog-notice__title font-medium text-amber-950">{notice.title}</span>
+            <span className="app-changelog-notice__change text-gray-600">{notice.changes[0]}</span>
             <NavLink className="ml-auto font-medium text-amber-800 hover:text-amber-950" to="/changelog">
               {t('viewHistory')}
             </NavLink>

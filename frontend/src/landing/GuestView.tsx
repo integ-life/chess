@@ -38,6 +38,10 @@ export function applyLandingCopy(root: HTMLElement, copy: LandingCopy, view: str
     if (document.title !== title) document.title = title
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if (description && description.content !== copy[`${prefix}.desc`]) description.content = copy[`${prefix}.desc`]
+  } else if (view === 'notfound') {
+    // Same shape as landing/meta.json's notfound title, in the visitor's language.
+    const title = `${copy['c.notFound']} | Integ Chess`
+    if (document.title !== title) document.title = title
   }
 }
 

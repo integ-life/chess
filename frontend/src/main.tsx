@@ -1,16 +1,10 @@
-import { StrictMode, Suspense, createElement, lazy } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, createHashRouter } from 'react-router-dom'
 import './index.css'
 import '@integ-life/ui/styles.css'
 import './shared-layout.css'
-import App from './App'
-import LibraryPage from './pages/LibraryPage'
-import PlayPage from './pages/PlayPage'
-import ViewerPage from './pages/ViewerPage'
-import ExplorePage from './pages/ExplorePage'
-import ChangelogPage from './pages/ChangelogPage'
-import QipuResourcesPage from './pages/QipuResourcesPage'
+import { routes } from './routes'
 import { consumeUnifiedLoginCallback } from './auth'
 import { MetricsErrorBoundary } from '@integ-life/metrics-web/react'
 import { telemetry } from './telemetry'
@@ -81,6 +75,8 @@ function registerAppServiceWorker() {
     void navigator.serviceWorker
       .register(swUrl, { updateViaCache: 'none' })
       .then((registration) => {
+        // Some embedded browsers and automation resolve register() without a registration.
+        if (!registration) return
         registration.waiting?.postMessage({ type: 'SKIP_WAITING' })
         registration.addEventListener('updatefound', () => {
           const worker = registration.installing
@@ -115,34 +111,7 @@ consumeUnifiedLoginCallback()
 startAnalytics()
 registerAppServiceWorker()
 
-const router = createHashRouter([
-  {
-    path: '/engine-lab',
-    element: createElement(lazy(() => import('./pages/EngineLabPage'))),
-  },
-  {
-    path: '/',
-    element: <App />,
-    children: [
-      { index: true, element: <LibraryPage /> },
-      { path: 'course', element: createElement(lazy(() => import('./pages/CurriculumPage'))) },
-      { path: 'course/foundation', element: createElement(lazy(() => import('./pages/FoundationCoursePage'))) },
-      { path: 'course/mates', element: createElement(lazy(() => import('./pages/MatesCoursePage'))) },
-      { path: 'course/tactics', element: createElement(lazy(() => import('./pages/TacticsCoursePage'))) },
-      { path: 'course/opening', element: createElement(lazy(() => import('./pages/OpeningCoursePage'))) },
-      { path: 'course/middlegame', element: createElement(lazy(() => import('./pages/MiddlegameCoursePage'))) },
-      { path: 'course/middlegame-plans', element: createElement(lazy(() => import('./pages/MiddlegamePlansCoursePage'))) },
-      { path: 'course/endgames', element: createElement(lazy(() => import('./pages/EndgamesCoursePage'))) },
-      { path: 'course/practice', element: createElement(lazy(() => import('./pages/PracticeCoursePage'))) },
-      { path: 'play', element: <PlayPage /> },
-      { path: 'games/:id', element: <ViewerPage /> },
-      { path: 'explore', element: <ExplorePage /> },
-      { path: 'explore/:id', element: <ExplorePage /> },
-      { path: 'qipu-resources', element: <QipuResourcesPage /> },
-      { path: 'changelog', element: <ChangelogPage /> },
-    ],
-  },
-])
+const router = createHashRouter(routes)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

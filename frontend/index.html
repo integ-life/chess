@@ -43,7 +43,6 @@
           var h = d.documentElement, s = window.localStorage, t = s.getItem('chess.auth.token'), c = s.getItem('chess.board.theme'), p = s.getItem('chess.locale')
           if (t && /^\/play\/?$/.test(l.pathname)) { l.replace('/#/play'); return }
           if (t || l.hash.indexOf('#/?token=') === 0) h.classList.add('has-session')
-          if (/^#\/engine-lab/.test(l.hash)) h.classList.add('no-public')
           c = /^(classic|rosewood|neon|starlight)$/.test(c) ? c : 'classic'
           h.setAttribute('data-board-theme', c)
           h.setAttribute('data-integ-theme', c === 'classic' ? 'light' : 'dark')
