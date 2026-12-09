@@ -13,6 +13,8 @@ interface BoardProps {
   lastMove?: Move | null
   moveColor?: Color
   onMove?: (m: Move) => void
+  /** a piece was selected and the player tapped a square it cannot move to (move sounds: a soft "nope") */
+  onIllegalMove?: () => void
   flipped?: boolean
   label?: string
   /** play / review / guest boards: slide the last move, fade the captured piece, flash check (design §1) */
@@ -53,7 +55,7 @@ function PieceText({ piece, x, y, className }: { piece: Piece; x: number; y: num
   )
 }
 
-export default function Board({ position, lastMove, moveColor, onMove, flipped, label, animateMoves, focus, focusAnimate, tippedKing, stillKing }: BoardProps) {
+export default function Board({ position, lastMove, moveColor, onMove, onIllegalMove, flipped, label, animateMoves, focus, focusAnimate, tippedKing, stillKing }: BoardProps) {
   const [selected, setSelected] = useState<Square | null>(null)
   // promotion picker: open for one position only, so a new position (or losing the move) closes it
   const [promo, setPromo] = useState<{ position: Position; choices: Move[] } | null>(null)
@@ -102,6 +104,7 @@ export default function Board({ position, lastMove, moveColor, onMove, flipped, 
     if (hit && 'play' in hit) { onMove?.(hit.play); setSelected(null); return }
     if (hit) { setPromo({ position, choices: hit.choose }); return }
     const p = position.board[s]
+    if (selected !== null && p?.color !== moveColor) onIllegalMove?.()
     setSelected(p?.color === moveColor ? (selected === s ? null : s) : null)
   }
 

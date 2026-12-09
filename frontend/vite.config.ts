@@ -97,6 +97,15 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.endsWith('/app-version.json'),
             handler: 'NetworkOnly',
           },
+          {
+            // Move sounds (src/audio/clips, hashed): fetched after the first tap, then kept for offline games.
+            urlPattern: ({ url }) => /\/assets\/[^/]+\.(?:ogg|mp3)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'chess-sounds',
+              expiration: { maxEntries: 60, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
         ],
       },
     }),

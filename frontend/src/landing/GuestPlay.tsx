@@ -12,6 +12,7 @@ import { EndBoardOverlays, EndCards } from '../components/GameStage'
 import { useGameEndView } from '../play/useGameEndView'
 import { lineStatus, resolveGameEndLine, type DrawReason } from '../chess/gameEnd'
 import { useI18n } from '../i18n'
+import { play as playSound, SoundToggle, useGameSounds } from '../audio'
 import { playMessages } from '../playI18n'
 
 type Mode = 'bot' | 'two'
@@ -69,6 +70,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
     drawInsufficient: copy[result === 'p.resKings' ? 'p.resKings' : 'p.resMaterial'],
   }), [copy, end?.winner, locale, result])
   const endView = useGameEndView({ positions: game.positions, moves: game.moves, ply: game.moves.length, end, locale, text: endText })
+  useGameSounds({ gameKey: game.id, positions: game.positions, moves: game.moves, live: !result, end })
 
   // Easy bot: answers after a short pause so its move is visible.
   useEffect(() => {
@@ -160,6 +162,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
             lastMove={lastMove}
             moveColor={!result && !botTurn ? current.turn : undefined}
             onMove={onMove}
+            onIllegalMove={() => playSound('illegal')}
             flipped={flipped}
             label={copy['c.boardAria']}
             animateMoves
@@ -185,6 +188,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
             )}
             <button className="pub-btn pub-btn--ghost" type="button" onClick={undo} disabled={!canUndo}>{copy['p.undo']}</button>
             <button className="pub-btn pub-btn--ghost" type="button" aria-pressed={flipped} onClick={() => setFlipped((f) => !f)}>{copy['p.flip']}</button>
+            <SoundToggle />
           </div>
           <EndCards view={endView} text={endText} />
         </>,

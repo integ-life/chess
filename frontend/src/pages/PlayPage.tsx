@@ -23,6 +23,7 @@ import { makeMove } from '../chess/position'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import MoveList from '../components/MoveList'
 import GameStage from '../components/GameStage'
+import { useGameSounds } from '../audio'
 import { useGameEndView } from '../play/useGameEndView'
 import OpeningChip from '../components/OpeningChip'
 import { bookAlternatives, openingChipState } from '../opening/chipState'
@@ -622,6 +623,14 @@ export default function PlayPage() {
   // P1-6: before any game the Play tab still shows the board, at the start position
   const preview = !onlineMatch && !hasLocalGame
   const onlineMyTurn = onlineRunning && onlineMatch.turn === onlineMatch.playerColor && !onlineMatch.botThinking
+  // move / capture / check sounds and haptics as each ply lands, start and end cues
+  useGameSounds({
+    gameKey: onlineMatch?.id ?? `local-${localGameId}`,
+    positions: displayPositions,
+    moves: displayMoves,
+    live: !preview && !gameOver && (!onlineMatch || onlineRunning),
+    end,
+  })
   const moveColor = preview
     ? draft.mode === 'hotseat' || draft.playerColor === 'r'
       ? pos.turn

@@ -4,6 +4,7 @@
 // (dim, "#", plate) starts at max(T0 + 700, Te); the result card rises under the board; when the plate
 // lifts, the named-mate drawing plays once. Reload / jump / reduced motion show the settled state.
 import type { ReactNode } from 'react'
+import { play as playSound, SoundToggle } from '../audio'
 import type { Color, Move, Position } from '../chess/types'
 import type { GameEndView } from '../play/useGameEndView'
 import type { PlayText } from '../playI18n'
@@ -77,12 +78,13 @@ export default function GameStage({ view, text, position, lastMove, moveColor, o
       {top}
       <div className="relative" onPointerDown={moment.phase === 'playing' ? moment.skip : undefined}>
         <Board
-          position={position} lastMove={lastMove} moveColor={moveColor} onMove={onMove} flipped={flipped} label={label}
+          position={position} lastMove={lastMove} moveColor={moveColor} onMove={onMove} onIllegalMove={() => playSound('illegal')} flipped={flipped} label={label}
           animateMoves focus={focus} focusAnimate={moment.patternAnimate} tippedKing={tipped}
           stillKing={end?.kind === 'stalemate' && moment.phase !== 'idle' ? king : null}
         />
         <EndBoardOverlays view={view} flipped={flipped} text={text} />
       </div>
+      <div className="mt-1 flex justify-end"><SoundToggle /></div>
       <EndCards view={view} text={text} primary={primary} secondary={secondary} />
     </>
   )
