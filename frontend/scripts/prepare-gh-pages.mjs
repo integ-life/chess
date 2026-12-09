@@ -25,6 +25,7 @@ writeFileSync('dist/play/index.html', play)
 let notFound = swap(index, home, partial('notfound'))
 notFound = swap(notFound, `<title>${escape(meta.home.title)}</title>`, `<title>${escape(meta.notfound.title)}</title>\n    <meta name="robots" content="noindex" />`)
 notFound = notFound
+  .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
   .split('\n')
   .filter((line) => !/<meta (name|property)="(description|og:[a-z:]+|twitter:[a-z]+)"|<link rel="canonical"/.test(line))
   .join('\n')
