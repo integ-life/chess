@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { ChipState } from '../opening/chipState'
 import { fillMessage, type PlayText } from '../playI18n'
 import type { Locale } from '../i18n'
+import { chipDisplayName } from '../review/labels'
 
 interface Props {
   state: ChipState | null
@@ -21,9 +22,10 @@ export default function OpeningChip({ state, text, locale, alternatives = [], on
   const [open, setOpen] = useState(false)
   if (!state) return null
   const zh = locale === 'zh-CN'
+  const name = chipDisplayName(state, locale)
   const label = state.inBook || state.nameOnly || state.exitMove === null
-    ? state.name
-    : fillMessage(text.openingOutOfBook, { name: state.name, n: state.exitMove })
+    ? name
+    : fillMessage(text.openingOutOfBook, { name, n: state.exitMove })
   const blurb = zh ? state.info.blurbZh ?? state.info.blurbEn : state.info.blurbEn
   const plan = (zh ? state.info.planZh ?? state.info.planEn : state.info.planEn) ?? []
   const expandable = !state.nameOnly
@@ -50,13 +52,13 @@ export default function OpeningChip({ state, text, locale, alternatives = [], on
           {chip}
         </button>
       ) : (
-        <span className={`opening-chip ${state.inBook ? 'is-in-book' : 'is-out'}`} aria-label={fillMessage(text.openingChipAria, { name: state.name })} title={state.name}>
+        <span className={`opening-chip ${state.inBook ? 'is-in-book' : 'is-out'}`} aria-label={fillMessage(text.openingChipAria, { name })} title={name}>
           {chip}
         </span>
       )}
       {open && expandable && (
         <div className="opening-card">
-          {(state.code || state.info.nameEn !== state.name) && (
+          {(state.code || state.info.nameEn !== name) && (
             <p className="opening-card__title">{state.code && <b>{state.code}</b>} {state.info.nameEn}</p>
           )}
           {blurb && <p>{blurb}</p>}

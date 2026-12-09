@@ -2,7 +2,7 @@ import { useI18n } from '../i18n'
 import { playMessages } from '../playI18n'
 
 interface MoveListProps {
-  // 中文记法着法，偶数下标为红方
+  // moves in standard notation (SAN); even indexes are White's
   moves: string[]
   // 当前高亮的着数（1-based），undefined 表示最后一步
   current?: number

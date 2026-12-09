@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { getCourseProgress, saveCourseProgress } from '../offline/courseProgress'
 import { useSyncStore } from '../offline/syncQueue'
+import { useI18n } from '../i18n'
+import { reviewMessages } from '../reviewI18n'
 
 interface ReviewProgress {
   plannedAt: number
@@ -16,21 +18,23 @@ export function reviewDates(plannedAt: number) {
   })
 }
 
-/** Optional localized labels (courseI18n.ts CourseMessages has these keys); the defaults are the original Chinese. */
+/** Optional labels from the caller (courseI18n.ts CourseMessages has these keys); default: reviewI18n.ts in the UI language. */
 export interface SpacedReviewLabels {
   reviewEyebrow: string; reviewTitle: string; reviewIntro: string; reviewLoading: string
   reviewToday: string; reviewNextDay: string; reviewWeek: string
   reviewAllDone: string; reviewSynced: string; reviewSchedule: string
 }
 
-const zhLabels: SpacedReviewLabels = {
-  reviewEyebrow: '延迟复习', reviewTitle: '今天理解，明天还能独立做出', reviewIntro: '不要重读全文，先完成下面的主动回忆：', reviewLoading: '正在读取学习进度…',
-  reviewToday: '本课完成', reviewNextDay: '次日复习', reviewWeek: '七日复习',
-  reviewAllDone: '本轮复习完成。进度已纳入账号同步；实战遇到相同结构时，可以再回来更新批注。', reviewSynced: '进度会随账号同步；离线时也可继续完成，联网后自动合并。', reviewSchedule: '完成本课并安排复习',
-}
-
-export default function SpacedReviewCard({ lessonKey, prompts, ready, readyHint, labels = zhLabels, locale = 'zh-CN' }: { lessonKey: string; prompts: readonly string[]; ready: boolean; readyHint: string; labels?: SpacedReviewLabels; locale?: string }) {
+export default function SpacedReviewCard({ lessonKey, prompts, ready, readyHint, labels: given, locale: givenLocale }: { lessonKey: string; prompts: readonly string[]; ready: boolean; readyHint: string; labels?: SpacedReviewLabels; locale?: string }) {
   const headingId = useId()
+  const ui = useI18n()
+  const locale = givenLocale ?? ui.locale
+  const r = reviewMessages[ui.locale]
+  const labels: SpacedReviewLabels = given ?? {
+    reviewEyebrow: r.reviewEyebrow, reviewTitle: r.reviewTitle, reviewIntro: r.reviewIntro, reviewLoading: r.reviewLoading,
+    reviewToday: r.reviewDone, reviewNextDay: r.reviewNextDay, reviewWeek: r.reviewSevenDay,
+    reviewAllDone: r.reviewAllDone, reviewSynced: r.reviewSyncNote, reviewSchedule: r.reviewSchedule,
+  }
   const syncVersion = useSyncStore((state) => state.syncVersion)
   const [progress, setProgress] = useState<ReviewProgress | null>(null)
   const [loaded, setLoaded] = useState(false)

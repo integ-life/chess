@@ -13,6 +13,8 @@ import { useI18n } from '../i18n'
 import { libraryMessages } from '../libraryI18n'
 import LibraryStudyCard from '../components/LibraryStudyCard'
 import ExploreOpeningChip from '../components/ExploreOpeningChip'
+import { reviewMessages } from '../reviewI18n'
+import { fillMessage } from '../playI18n'
 
 export default function ExplorePage() {
   const { id } = useParams<{ id: string }>()
@@ -21,10 +23,11 @@ export default function ExplorePage() {
   const [existing, setExisting] = useState<Exploration[]>([])
   const [saveBranch, setSaveBranch] = useState(true)
   const s = useExploreStore()
+  const { locale } = useI18n()
+  const rt = reviewMessages[locale]
   const queryKey = params.toString()
   const gameId = params.get('game')
   const qipuId = params.get('qipu')
-  const { locale } = useI18n()
   const qipu = useMemo(() => (qipuId ? getPublicQipu(qipuId, locale) : undefined), [qipuId, locale])
   const initialFlipped = params.get('side') === 'b'
   const continuable = useMemo(
@@ -53,16 +56,17 @@ export default function ExplorePage() {
   }, [id])
 
   async function onSave() {
-    await s.save()
+    await s.save(rt.untitledAnalysis)
     const latest = useExploreStore.getState()
-    if (!id && !latest.error) navigate(`/explore/${latest.id}`, { replace: true })
+    // also after a failed load of /explore/:id, which saves under a new id
+    if (latest.id !== id && !latest.error) navigate(`/explore/${latest.id}`, { replace: true })
   }
 
   async function continueVsAI() {
     let explorationId = id ?? null
     let nodeId = currentNode.id
     if (saveBranch && (!s.persisted || s.dirty)) {
-      await s.save()
+      await s.save(rt.untitledAnalysis)
       const latest = useExploreStore.getState()
       if (latest.error) return
       explorationId = latest.id
@@ -91,15 +95,26 @@ export default function ExplorePage() {
   const lastMove = currentNode.move ? moveFromICCS(currentNode.move) : null
   const atRoot = currentNode.id === s.tree.root.id
 
-  if (s.loading) return <p className="text-sm text-gray-500">加载中…</p>
+  if (s.loading) return <p className="text-sm text-gray-500">{rt.loading}</p>
 
   return (
+    <div className="flex flex-col gap-3">
+    {s.loadError && (
+      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+        <p className="font-medium">{s.loadError === 'message' ? s.loadErrorDetail : s.loadError === 'not-found' ? rt.analysisNotFound : rt.analysisUnreadable}</p>
+        {s.loadErrorDetail && s.loadError !== 'message' && <p className="mt-1 break-all text-xs text-red-700">{fillMessage(rt.details, { error: s.loadErrorDetail })}</p>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link to="/explore" className="rounded-md border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100">{rt.newAnalysis}</Link>
+          <Link to="/" className="rounded-md border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100">{rt.backToLibrary}</Link>
+        </div>
+      </div>
+    )}
     <div className="flex flex-col gap-3 lg:flex-row lg:gap-6">
       <div className="w-full max-w-xl self-center lg:self-start">
         <section className="rounded-lg border border-amber-200 bg-white p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-amber-900">变着树</h2>
-            <span className="text-xs text-gray-500">点一步看批注</span>
+            <h2 className="text-sm font-semibold text-amber-900">{rt.variationTree}</h2>
+            <span className="text-xs text-gray-500">{rt.tapForNotes}</span>
           </div>
           <ExploreOpeningChip tree={s.tree} currentNodeId={s.currentNodeId} />
           <VariationTree tree={s.tree} currentNodeId={s.currentNodeId} onSelect={s.goto} compact />
@@ -119,7 +134,7 @@ export default function ExplorePage() {
               disabled={!previousNode}
               type="button"
             >
-              上一步
+              {rt.previous}
             </button>
             <button
               className="rounded-md bg-amber-700 px-3 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-40"
@@ -127,7 +142,7 @@ export default function ExplorePage() {
               disabled={!nextNode}
               type="button"
             >
-              下一步
+              {rt.next}
             </button>
           </div>
         </section>
@@ -138,7 +153,8 @@ export default function ExplorePage() {
           <div className="flex items-center gap-2">
             <input
               className="min-w-0 flex-1 rounded-md border border-amber-200 px-2 py-1 text-sm focus:border-amber-500 focus:outline-none"
-              placeholder="推演标题"
+              placeholder={rt.titlePlaceholder}
+              aria-label={rt.titlePlaceholder}
               value={s.title}
               onChange={(e) => s.setTitle(e.target.value)}
             />
@@ -147,13 +163,13 @@ export default function ExplorePage() {
               onClick={() => void onSave()}
               disabled={s.saving || !s.dirty}
             >
-              {s.saving ? '保存中…' : s.dirty ? (s.persisted ? '更新推演' : '保存推演') : '已保存'}
+              {s.saving ? rt.saving : s.dirty ? (s.persisted ? rt.updateAnalysis : rt.saveAnalysis) : rt.saved}
             </button>
           </div>
-          {s.error && <p className="mt-1 text-xs text-red-600">{s.error}</p>}
+          {s.error && <p className="mt-1 text-xs text-red-600" role="alert">{fillMessage(rt.saveFailed, { error: s.error })}</p>}
           {!id && continuable.length > 0 && (
             <div className="mt-3 border-t border-amber-100 pt-3">
-              <p className="mb-2 text-xs font-medium text-amber-900">从已有推演继续</p>
+              <p className="mb-2 text-xs font-medium text-amber-900">{rt.continueExisting}</p>
               <div className="flex flex-col gap-1.5">
                 {continuable.map((e) => (
                   <Link
@@ -161,9 +177,9 @@ export default function ExplorePage() {
                     to={`/explore/${e.id}`}
                     className="rounded-md border border-amber-200 px-2 py-1.5 text-sm text-amber-900 hover:bg-amber-100"
                   >
-                    <span className="block truncate">{e.title || '未命名推演'}</span>
+                    <span className="block truncate">{e.title || rt.untitledAnalysis}</span>
                     <span className="text-xs text-gray-500">
-                      {new Date(e.updatedAt).toLocaleString()}
+                      {new Date(e.updatedAt).toLocaleString(locale)}
                     </span>
                   </Link>
                 ))}
@@ -176,14 +192,14 @@ export default function ExplorePage() {
               onClick={() => s.promote(s.currentNodeId)}
               disabled={atRoot}
             >
-              设为主线
+              {rt.makeMainLine}
             </button>
             <button
               className="rounded-md border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40"
               onClick={() => s.deleteSubtree(s.currentNodeId)}
               disabled={atRoot}
             >
-              删除分支
+              {rt.deleteBranch}
             </button>
           </div>
           <div className="mt-3 border-t border-amber-100 pt-3">
@@ -194,24 +210,24 @@ export default function ExplorePage() {
                 onChange={(e) => setSaveBranch(e.target.checked)}
                 className="h-4 w-4 accent-amber-700"
               />
-              保存续战为新分支
+              {rt.saveContinuation}
             </label>
             <button
               className="w-full rounded-md bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-40"
               onClick={() => void continueVsAI()}
               disabled={s.saving}
             >
-              {s.saving ? '保存中…' : '继续人机对战'}
+              {s.saving ? rt.saving : rt.continueVsComputer}
             </button>
           </div>
         </div>
 
         <div className="rounded-lg border border-amber-200 bg-white p-4">
-          <h2 className="mb-2 text-sm font-semibold text-amber-900">批注</h2>
+          <h2 className="mb-2 text-sm font-semibold text-amber-900">{rt.notes}</h2>
           {currentNode.note.trim() ? (
             <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3">
               <p className="text-xs font-semibold text-amber-900">
-                {atRoot ? '起点说明' : '当前着法批注'}
+                {atRoot ? rt.startNote : rt.moveNote}
               </p>
               <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-amber-950">
                 {currentNode.note}
@@ -219,7 +235,7 @@ export default function ExplorePage() {
             </div>
           ) : (
             <p className="mb-3 rounded-md border border-dashed border-gray-200 bg-gray-50 p-3 text-sm text-gray-500">
-              当前节点没有批注。
+              {rt.noNote}
             </p>
           )}
           <NoteEditor
@@ -228,6 +244,7 @@ export default function ExplorePage() {
           />
         </div>
       </div>
+    </div>
     </div>
   )
 }

@@ -72,6 +72,8 @@ export function useAnalysis(fen: string | null): AnalysisState {
           let done = false
           while (!done) {
             const part = await reader.read()
+            // a read that resolved just before the fen changed must not paint the old position's score
+            if (controller.signal.aborted) return
             if (part.done) break
             const parsed = parseSSEChunk(buffer, decoder.decode(part.value, { stream: true }))
             buffer = parsed.rest

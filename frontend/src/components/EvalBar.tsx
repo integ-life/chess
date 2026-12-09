@@ -1,3 +1,7 @@
+import { useI18n } from '../i18n'
+import { evalLabel, whiteShare } from '../review/labels'
+import { reviewMessages } from '../reviewI18n'
+
 interface Props {
   scoreCp?: number
   scoreMate?: number
@@ -5,30 +9,28 @@ interface Props {
   pending?: boolean
 }
 
-// 红方占比，sigmoid(cp/400)
-function redShare(cp: number): number {
-  return 1 / (1 + Math.exp(-cp / 400))
-}
-
+// Engine score from White's point of view: the light part of the bar is White's share.
 export default function EvalBar({ scoreCp, scoreMate, depth, pending }: Props) {
-  let share = 0.5
-  let label = '—'
-  if (scoreMate !== undefined && scoreMate !== 0) {
-    share = scoreMate > 0 ? 1 : 0
-    label = scoreMate > 0 ? `红M${scoreMate}` : `黑M${-scoreMate}`
-  } else if (scoreCp !== undefined) {
-    share = redShare(scoreCp)
-    const v = scoreCp / 100
-    label = `${v > 0 ? '+' : ''}${v.toFixed(1)}`
-  }
+  const { locale } = useI18n()
+  const text = reviewMessages[locale]
+  const share = whiteShare(scoreCp, scoreMate)
+  const label = evalLabel(scoreCp, scoreMate)
   return (
-    <div className="flex items-center gap-2">
-      <div className="relative h-4 flex-1 overflow-hidden rounded-full bg-gray-800">
+    <div className="flex items-center gap-2" title={text.evalWhiteView}>
+      <div
+        className="relative h-4 flex-1 overflow-hidden rounded-full border border-gray-400 bg-gray-800"
+        role="meter"
+        aria-label={text.evalWhiteView}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        aria-valuetext={label}
+      >
         <div
-          className="h-full bg-red-600 transition-[width] duration-300"
+          className="h-full bg-gray-50 transition-[width] duration-300"
           style={{ width: `${share * 100}%` }}
         />
-        <div className="absolute inset-y-0 left-1/2 w-px bg-white/60" />
+        <div className="absolute inset-y-0 left-1/2 w-px bg-amber-500/70" />
       </div>
       <span className="w-16 text-right font-mono text-xs text-gray-600">
         {label}

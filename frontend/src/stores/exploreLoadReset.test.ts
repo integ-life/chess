@@ -14,14 +14,14 @@ const { START_FEN } = await import('../chess/fen')
 function loadGood() {
   useExploreStore.getState().loadQipu(getPublicQipu('classic-opera-1858')!)
   const s = useExploreStore.getState()
-  expect(s.error).toBeNull()
+  expect(s.loadError).toBeNull()
   expect(s.tree.root.children).toHaveLength(1)
   return s.id
 }
 
 function expectReset(previousId: string) {
   const s = useExploreStore.getState()
-  expect(s.error).toBeTruthy()
+  expect(s.loadError).toBeTruthy()
   expect(s.tree.rootFen).toBe(START_FEN)
   expect(s.tree.root.children).toHaveLength(0)
   expect(s.currentNodeId).toBe(s.tree.root.id)
@@ -45,7 +45,7 @@ describe('explore store: failed loads clear the previous analysis', () => {
     const before = loadGood()
     useExploreStore.getState().failLoad('not found')
     expectReset(before)
-    expect(useExploreStore.getState().error).toBe('not found')
+    expect(useExploreStore.getState().loadErrorDetail).toBe('not found')
   })
 
   it('a saved analysis that cannot be loaded resets the board', async () => {

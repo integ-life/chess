@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { Move, Position } from '../chess/types'
 import { START_FEN, fromFEN } from '../chess/fen'
-import { makeMove } from '../chess/position'
+import { gameStatus } from '../chess/movegen'
+import { isLegal, makeMove } from '../chess/position'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import type { Exploration } from '../api/client'
 import { getExploration, saveExploration } from '../offline/repo'
@@ -10,7 +11,7 @@ import { qipuToVariationTree } from '../qipu/format'
 
 export interface VariationNode {
   id: string
-  move: string | null // ICCS；根节点为 null
+  move: string | null // UCI (stored form; shown as SAN); null at the root
   note: string
   children: VariationNode[] // children[0] 为主线
 }
@@ -83,6 +84,25 @@ export function resumeNodeId(tree: VariationTree): string {
     : mainlineLeafId(tree.root)
 }
 
+/**
+ * Throws if the tree cannot be shown: a root FEN that does not parse or has no kings, or a move that is
+ * not UCI or not legal where it stands. Used before a tree reaches the page, so a bad library record or
+ * a hand-edited ?fen= becomes an error message instead of a crash during render.
+ */
+export function checkTree(tree: VariationTree): void {
+  const root = fromFEN(tree.rootFen)
+  gameStatus(root) // throws when a king is missing
+  const walk = (node: VariationNode, pos: Position) => {
+    for (const child of node.children) {
+      if (!child.move) throw new Error('variation without a move')
+      const m = moveFromICCS(child.move)
+      if (!isLegal(pos, m)) throw new Error(`illegal move ${child.move}`)
+      walk(child, makeMove(pos, m))
+    }
+  }
+  walk(tree.root, root)
+}
+
 // 沿路径重放得到局面
 export function positionAt(tree: VariationTree, nodeId: string): Position {
   const path = findPath(tree.root, nodeId) ?? [tree.root]
@@ -93,6 +113,9 @@ export function positionAt(tree: VariationTree, nodeId: string): Position {
   return pos
 }
 
+/** Why the requested analysis could not be opened; the page shows a localized message. */
+export type ExploreLoadError = 'not-found' | 'unreadable' | 'message'
+
 interface ExploreState {
   id: string
   title: string
@@ -102,13 +125,17 @@ interface ExploreState {
   dirty: boolean
   loading: boolean
   saving: boolean
+  /** save error (raw message) */
   error: string | null
+  /** set when the requested analysis, game position or library record could not be opened */
+  loadError: ExploreLoadError | null
+  loadErrorDetail: string | null
   createdAt: number
   persisted: boolean
   fresh: (rootFen?: string, gameId?: string | null) => void
   loadQipu: (qipu: QipuRecord) => void
-  /** reset to an empty board and show `error` (e.g. an unknown study id) */
-  failLoad: (error: string) => void
+  /** reset to an empty board and show `message` as the error (e.g. an unknown library study id) */
+  failLoad: (message: string) => void
   load: (id: string) => Promise<void>
   setTitle: (t: string) => void
   playMove: (m: Move) => void
@@ -117,101 +144,88 @@ interface ExploreState {
   setNote: (nodeId: string, note: string) => void
   promote: (nodeId: string) => void
   deleteSubtree: (nodeId: string) => void
-  save: () => Promise<void>
+  /** `defaultTitle`: the localized "Untitled analysis" saved when the title is empty */
+  save: (defaultTitle?: string) => Promise<void>
 }
 
-// A load that fails must not leave the previous exploration on screen (it could be saved over by mistake):
-// reset to an empty, unsaved board at the start position and keep only the error.
-function failedLoadState(error: string): Partial<ExploreState> {
-  const tree = newTree(START_FEN)
+// Every fresh/loadQipu/load bumps this, so a slow load that finishes after the user moved on is dropped.
+let loadSeq = 0
+
+function blankState(rootFen: string, gameId: string | null) {
+  const tree = newTree(rootFen)
   return {
     id: crypto.randomUUID(),
     title: '',
-    gameId: null,
+    gameId,
     tree,
     currentNodeId: tree.root.id,
     dirty: false,
     loading: false,
     saving: false,
-    error,
+    error: null,
+    loadError: null,
+    loadErrorDetail: null,
     createdAt: Date.now(),
     persisted: false,
   }
 }
 
+const detail = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
 export const useExploreStore = create<ExploreState>((set, get) => ({
-  id: crypto.randomUUID(),
-  title: '',
-  gameId: null,
-  tree: newTree(START_FEN),
-  currentNodeId: '',
-  dirty: false,
-  loading: false,
-  saving: false,
-  error: null,
-  createdAt: Date.now(),
-  persisted: false,
+  ...blankState(START_FEN, null),
 
   fresh: (rootFen = START_FEN, gameId = null) => {
-    const tree = newTree(rootFen)
-    set({
-      id: crypto.randomUUID(),
-      title: '',
-      gameId,
-      tree,
-      currentNodeId: tree.root.id,
-      dirty: false,
-      loading: false,
-      saving: false,
-      error: null,
-      createdAt: Date.now(),
-      persisted: false,
-    })
-  },
-
-  failLoad: (error) => set(failedLoadState(error)),
-
-  loadQipu: (qipu) => {
+    loadSeq++
     try {
-      const tree = qipuToVariationTree(qipu)
-      set({
-        id: crypto.randomUUID(),
-        title: qipu.title,
-        gameId: null,
-        tree,
-        currentNodeId: tree.root.id,
-        dirty: true,
-        loading: false,
-        saving: false,
-        error: null,
-        createdAt: Date.now(),
-        persisted: false,
-      })
+      checkTree(newTree(rootFen))
+      set(blankState(rootFen, gameId))
     } catch (err) {
-      set(failedLoadState(err instanceof Error ? err.message : String(err)))
+      set({ ...blankState(START_FEN, null), loadError: 'unreadable', loadErrorDetail: detail(err) })
     }
   },
 
+  loadQipu: (qipu) => {
+    loadSeq++
+    try {
+      const tree = qipuToVariationTree(qipu)
+      checkTree(tree)
+      set({ ...blankState(tree.rootFen, null), title: qipu.title, tree, currentNodeId: tree.root.id, dirty: true })
+    } catch (err) {
+      // never keep the previous analysis on screen: Save would write it under the new title
+      set({ ...blankState(START_FEN, null), loadError: 'unreadable', loadErrorDetail: detail(err) })
+    }
+  },
+
+  failLoad: (message) => {
+    loadSeq++
+    set({ ...blankState(START_FEN, null), loadError: 'message', loadErrorDetail: message })
+  },
+
   load: async (id) => {
-    set({ loading: true, error: null })
+    const seq = ++loadSeq
+    set({ loading: true, error: null, loadError: null, loadErrorDetail: null })
     try {
       const e = await getExploration(id)
-      if (!e) throw new Error('推演不存在（可能尚未同步到本机）')
+      if (seq !== loadSeq) return
+      if (!e) {
+        set({ ...blankState(START_FEN, null), loadError: 'not-found' })
+        return
+      }
       const tree = e.tree as VariationTree
-      const currentNodeId = resumeNodeId(tree)
+      checkTree(tree)
       set({
+        ...blankState(tree.rootFen, e.gameId ?? null),
         id: e.id,
         title: e.title,
-        gameId: e.gameId ?? null,
         tree,
-        currentNodeId,
-        dirty: false,
-        loading: false,
+        currentNodeId: resumeNodeId(tree),
         createdAt: e.createdAt,
         persisted: true,
       })
     } catch (err) {
-      set(failedLoadState(err instanceof Error ? err.message : String(err)))
+      if (seq !== loadSeq) return
+      set({ ...blankState(START_FEN, null), loadError: 'unreadable', loadErrorDetail: detail(err) })
     }
   },
 
@@ -277,13 +291,13 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
     })
   },
 
-  save: async () => {
+  save: async (defaultTitle = 'Untitled analysis') => {
     const s = get()
     set({ saving: true, error: null })
     try {
       const payload: Exploration = {
         id: s.id,
-        title: s.title || '未命名推演',
+        title: s.title.trim() || defaultTitle,
         rootFen: s.tree.rootFen,
         gameId: s.gameId ?? undefined,
         tree: { ...s.tree, currentNodeId: s.currentNodeId },

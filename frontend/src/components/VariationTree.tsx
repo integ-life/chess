@@ -1,9 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { VariationNode, VariationTree as Tree } from '../stores/exploreStore'
-import { fromFEN } from '../chess/fen'
-import { moveFromICCS, moveToChinese } from '../chess/notation'
-import { makeMove } from '../chess/position'
-import type { Position } from '../chess/types'
+import { useI18n } from '../i18n'
+import { reviewMessages } from '../reviewI18n'
+import { moveText, variationLabels } from '../review/labels'
 
 interface Props {
   tree: Tree
@@ -12,24 +11,15 @@ interface Props {
   compact?: boolean
 }
 
-// 预计算每个节点的中文着法
-function buildLabels(tree: Tree): Map<string, string> {
-  const labels = new Map<string, string>()
-  function dfs(node: VariationNode, pos: Position) {
-    for (const child of node.children) {
-      const m = moveFromICCS(child.move!)
-      labels.set(child.id, moveToChinese(pos, m))
-      dfs(child, makeMove(pos, m))
-    }
-  }
-  dfs(tree.root, fromFEN(tree.rootFen))
-  return labels
-}
-
+// Moves in standard notation with move numbers ("1. e4 e5 2. Nf3", "2… Nc6" after a variation);
+// side variations are indented blocks under the move they replace.
 export default function VariationTree({ tree, currentNodeId, onSelect, compact = false }: Props) {
-  const labels = useMemo(() => buildLabels(tree), [tree])
+  const { locale } = useI18n()
+  const text = reviewMessages[locale]
+  const labels = useMemo(() => variationLabels(tree), [tree])
 
-  function MoveButton({ node }: { node: VariationNode }) {
+  function MoveButton({ node, opensLine }: { node: VariationNode; opensLine: boolean }) {
+    const label = labels.get(node.id)
     return (
       <button
         className={`rounded px-1.5 py-0.5 ${
@@ -41,26 +31,32 @@ export default function VariationTree({ tree, currentNodeId, onSelect, compact =
         }`}
         onClick={() => onSelect(node.id)}
         title={node.note || undefined}
+        aria-current={node.id === currentNodeId ? 'step' : undefined}
+        type="button"
       >
-        {labels.get(node.id)}
+        {label ? moveText(label, opensLine) : node.move}
       </button>
     )
   }
 
-  // 渲染从 node 开始的主线，侧变着缩进为子块
-  function Line({ node }: { node: VariationNode }) {
-    const elements: React.ReactNode[] = []
+  // the main line from `node`; each sibling of a main-line move becomes an indented block
+  function Line({ node, first }: { node: VariationNode; first: boolean }) {
+    const elements: ReactNode[] = []
     let cur = node
+    let opensLine = first
     while (cur.children.length > 0) {
       const main = cur.children[0]
-      elements.push(<MoveButton key={main.id} node={main} />)
+      elements.push(<MoveButton key={main.id} node={main} opensLine={opensLine} />)
+      opensLine = false
       for (const alt of cur.children.slice(1)) {
         elements.push(
           <div key={alt.id} className="my-0.5 ml-4 border-l-2 border-amber-200 pl-2">
-            <MoveButton node={alt} />
-            <Line node={alt} />
+            <MoveButton node={alt} opensLine />
+            <Line node={alt} first={false} />
           </div>,
         )
+        // the main line resumes after the variation, so a Black move there gets its number again
+        opensLine = true
       }
       cur = main
     }
@@ -68,19 +64,20 @@ export default function VariationTree({ tree, currentNodeId, onSelect, compact =
   }
 
   if (tree.root.children.length === 0) {
-    return <p className="text-sm text-gray-400">在棋盘上走子开始推演</p>
+    return <p className="text-sm text-gray-400">{text.treeEmpty}</p>
   }
   return (
-    <div className={`${compact ? 'max-h-36' : 'max-h-80'} overflow-y-auto text-sm leading-7`}>
+    <div className={`${compact ? 'max-h-52' : 'max-h-80'} overflow-y-auto text-sm leading-7`}>
       <button
         className={`rounded px-1.5 py-0.5 ${
           tree.root.id === currentNodeId ? 'bg-amber-600 text-white' : 'text-gray-500 hover:bg-amber-100'
         }`}
         onClick={() => onSelect(tree.root.id)}
+        type="button"
       >
-        起点
+        {text.treeStart}
       </button>
-      <Line node={tree.root} />
+      <Line node={tree.root} first />
     </div>
   )
 }
