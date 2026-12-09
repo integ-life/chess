@@ -17,7 +17,7 @@ import MoveList from '../components/MoveList'
 import { useAnalysis } from '../api/analysis'
 import { gameStatus } from '../chess/movegen'
 import { fromFEN } from '../chess/fen'
-import { moveFromICCS, moveToChinese } from '../chess/notation'
+import { moveFromICCS, moveToDisplay } from '../chess/notation'
 import { makeMove } from '../chess/position'
 import { toFEN } from '../chess/fen'
 import type { Color, Move, Position } from '../chess/types'
@@ -173,7 +173,7 @@ export default function ViewerPage() {
     const movesCN: string[] = []
     for (const iccs of gameMoves) {
       const m = moveFromICCS(iccs)
-      movesCN.push(moveToChinese(positions[positions.length - 1], m))
+      movesCN.push(moveToDisplay(positions[positions.length - 1], m))
       moves.push(m)
       positions.push(makeMove(positions[positions.length - 1], m))
     }
@@ -191,7 +191,6 @@ export default function ViewerPage() {
   const trace = useOpeningTrace(game?.initialFen, moves)
   const chip = openingChipState(trace, step, locale)
   const exitPly = trace?.firstExitPly ?? null
-  const alternatives = chip?.exitPly != null ? bookAlternatives(trace, positions, chip.exitPly) : []
   const exitHint = exitPly !== null && step === exitPly ? bookAlternatives(trace, positions, exitPly) : []
 
   useEffect(() => {
@@ -296,7 +295,7 @@ export default function ViewerPage() {
         <div className="rounded-lg border border-amber-200 bg-white p-4">
           <div className="moves-header">
             <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
-            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} alternatives={alternatives} onJumpToExit={setStep} />
+            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} onJumpToExit={setStep} />
           </div>
           <MoveList moves={movesCN} current={step} onSelect={setStep} exitPly={chip ? exitPly : null} />
         </div>

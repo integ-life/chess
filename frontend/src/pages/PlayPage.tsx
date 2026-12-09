@@ -35,7 +35,7 @@ import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
 import { gameStatus } from '../chess/movegen'
 import { resolveGameEnd, resultFromPosition } from '../chess/gameEnd'
-import { moveToChinese } from '../chess/notation'
+import { moveToDisplay } from '../chess/notation'
 import { useI18n } from '../i18n'
 import { playMessages, type PlayText } from '../playI18n'
 
@@ -541,7 +541,7 @@ export default function PlayPage() {
   const status = gameStatus(pos)
   const lastMove = displayMoves.length > 0 ? displayMoves[displayMoves.length - 1] : null
   const movesCN = useMemo(
-    () => displayMoves.map((m, i) => moveToChinese(displayPositions[i], m)),
+    () => displayMoves.map((m, i) => moveToDisplay(displayPositions[i], m)),
     [displayMoves, displayPositions],
   )
   const viewerColor = onlineMatch ? onlineMatch.playerColor || null : config.mode === 'ai' ? config.playerColor : null
@@ -951,7 +951,8 @@ export default function PlayPage() {
                 : '正在匹配真人，匹配不到会自动进入人机局...'}
             </p>
           ) : gameOver ? (
-            <p className="font-bold text-red-700">{endStatusLine(end, text)}</p>
+            // the result card under the board already says it: no second headline while it is shown
+            endView.copy && endView.moment.phase !== 'idle' ? null : <p className="font-bold text-red-700">{endStatusLine(end, text)}</p>
           ) : thinking || onlineMatch?.botThinking ? (
             <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>
           ) : (
