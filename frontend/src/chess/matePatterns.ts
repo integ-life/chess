@@ -1,7 +1,9 @@
 // Named checkmate patterns, detected with strict geometric predicates on the final position.
+// Contract: /tmp/agent-tasks/xq-mate-openings/design.md §0.2 B and §4.3.
 // A wrong name is worse than none on a learning site: every predicate is the NARROWEST common
-// definition (noted per pattern), and anything that does not match returns null, so the UI shows
-// plain 将死 / Checkmate. Input must be a verified checkmate (checked again here).
+// definition (noted per pattern, checked against Wikipedia "Checkmate pattern" archetypes and the
+// lichess puzzle tagger where it has one), and anything that does not match returns null, so the UI
+// shows plain 将死 / Checkmate. Input must be a verified checkmate (checked again here).
 //
 // Board conventions follow ./types: color 'r' = White, 'b' = Black; piece codes a = queen,
 // e = bishop, h = knight; square = rank * 8 + file with rank 0 = rank 1.
@@ -10,33 +12,47 @@ import { applyMove, findKing, gameStatus } from './movegen'
 import type { Color, Move, Piece, PieceType, Position, Square } from './types'
 import { fileOf, onBoard, opposite, rankOf, sq } from './types'
 
-export type NamedMateId =
-  | 'fools-mate' | 'scholars-mate' | 'legals-mate' | 'smothered' | 'arabian' | 'anastasia' | 'hook'
+export type MatePatternId =
+  | 'fools' | 'scholars' | 'legal' | 'smothered' | 'arabian' | 'anastasia' | 'hook'
   | 'morphy' | 'pillsbury' | 'opera' | 'boden' | 'double-bishop' | 'damiano' | 'lolli' | 'epaulette'
-  | 'swallows-tail' | 'dovetail' | 'ladder' | 'back-rank' | 'corridor' | 'kq-mate' | 'kr-box'
+  | 'swallows-tail' | 'dovetail' | 'ladder' | 'queen-ladder' | 'back-rank' | 'corridor' | 'kq-mate' | 'kr-box'
 
-export interface NamedMate {
-  id: NamedMateId
-  nameZh: string
-  nameEn: string
-  descZh: string
-  descEn: string
-  /** Attacking pieces that make the pattern (checker first). */
-  attackerSquares: Square[]
-  /** The mated king first, then the squares that define the pattern (own blockers, covered flights). */
-  keySquares: Square[]
-  /** Arrows for the animation: checker -> king first, then supporters -> what they guard. */
-  lines: [Square, Square][]
-  /** Lesson that teaches this pattern, when the course has one (none yet: see MATE_LESSON_IDS). */
-  lessonId?: string
+export type MateRole = 'checker' | 'mount' | 'guard' | 'pinner' | 'general'
+
+export interface MateLine {
+  kind: 'check' | 'control' | 'face' | 'pin'
+  from: Square
+  /** check: the mated king. control: a flight square (or the guarded checker next to the king). */
+  to: Square
+  via?: Square
 }
 
-export interface NamedMateOptions {
+export interface MateEscape {
+  /** an on-board square next to the mated king */
+  square: Square
+  /** line: on a checking line (incl. the square behind the king); guarded: covered by `by`; own: the mated side's own man */
+  reason: 'line' | 'guarded' | 'own' | 'face'
+  by?: Square
+}
+
+export interface MatePatternMatch {
+  id: MatePatternId
+  king: Square
+  /** checker(s) first, then guards; at most 5 */
+  pieces: { square: Square; role: MateRole }[]
+  /** draw order: check lines first, then control lines */
+  lines: MateLine[]
+  /** every on-board neighbour of the king, each with the reason it is unavailable */
+  escapes: MateEscape[]
+}
+
+export interface MateOptions {
   /** Half-moves played including the mating move. Opening mates (Fool's, Scholar's, Légal) use it when given. */
   ply?: number
 }
 
-type Hit = Pick<NamedMate, 'attackerSquares' | 'keySquares' | 'lines'> & Partial<Pick<NamedMate, 'nameZh' | 'nameEn'>>
+/** internal predicate result: attacking pieces of the pattern (checker first); `id` overrides the pattern id */
+interface Hit { attackerSquares: Square[]; keySquares: Square[]; lines: [Square, Square][]; id?: MatePatternId }
 
 interface Nbr { df: number; dr: number; s: Square | null; state: 'off' | 'own' | 'empty' | 'enemy'; coverers: Square[] }
 
@@ -250,15 +266,17 @@ function anastasia(c: Ctx): Hit | null {
   return { attackerSquares: [ch, knight], keySquares: [c.king, sq(fi, c.kr), up, down], lines: [checkLine(c, ch), [knight, up], [knight, down]] }
 }
 
-// Hook mate: rook checks from an orthogonally adjacent square, guarded by a knight that is itself
-// guarded by a pawn, and one of the king's own pawns blocks a flight square. (Corner = Arabian.)
+// Hook mate (Wikipedia archetype Re8 + Nf6 + Pe5 vs Ke7, pawn f7; lichess tagger): rook checks from
+// an orthogonally adjacent square, guarded by a knight that stands NEXT TO the king and is itself
+// guarded by a pawn which also covers one of the king's flight squares; one of the king's own pawns
+// blocks a flight square. (Corner = Arabian.)
 function hook(c: Ctx): Hit | null {
   if (isCorner(c.king)) return null
   const r = singleChecker(c, 'r')
   if (r === null || cheb(r, c.king) !== 1 || (fileOf(r) !== c.kf && rankOf(r) !== c.kr)) return null
   for (const n of protectors(c, r)) {
-    if (typeAt(c, n) !== 'h') continue
-    const pawn = protectors(c, n).find((s) => typeAt(c, s) === 'p')
+    if (typeAt(c, n) !== 'h' || cheb(n, c.king) !== 1) continue
+    const pawn = protectors(c, n).find((s) => typeAt(c, s) === 'p' && c.nbrs.some((x) => x.coverers.includes(s) && x.s !== n))
     if (pawn === undefined) continue
     const ownPawns = c.nbrs.filter((x) => x.state === 'own' && typeAt(c, x.s) === 'p').map((x) => x.s!)
     if (!ownPawns.length) return null
@@ -316,7 +334,8 @@ function opera(c: Ctx): Hit | null {
   return { attackerSquares: [r, bishop], keySquares: [c.king, r, ...ownNbrs(c)], lines: [checkLine(c, r), [bishop, r]] }
 }
 
-// Two-bishop mates. Every free flight square is covered by the two bishops only.
+// Two-bishop mates (lichess tagger rule): every attack on the king and on every neighbouring square,
+// occupied or not, comes from the two bishops only.
 // Boden's mate: the bishops work on CROSSING (perpendicular) diagonals and at least two flight
 // squares hold the king's own men. Double-bishop mate: the second bishop works on the ADJACENT
 // PARALLEL diagonal (not the checking diagonal itself).
@@ -328,6 +347,8 @@ function bishopPair(c: Ctx, crossing: boolean): Hit | null {
   for (let b2 = 0; b2 < 64; b2++) {
     if (b2 === b1 || !isMine(c, b2, 'e')) continue
     if (!free.every((x) => x.coverers.length > 0 && x.coverers.every((s) => s === b1 || s === b2))) continue
+    const onlyBishops = (target: Square) => attackersOf(c.open, target, c.attacker).every((s) => s === b1 || s === b2)
+    if (!c.nbrs.every((x) => x.s === null || onlyBishops(x.s)) || !onlyBishops(c.king)) continue
     const byB2 = free.filter((x) => x.coverers.includes(b2))
     if (!byB2.length) continue
     const ok = byB2.every((x) => {
@@ -423,24 +444,23 @@ function ladder(c: Ctx): Hit | null {
       if ((fileOf(h) - c.kf) * u0 + (rankOf(h) - c.kr) * u1 !== 1) continue
       if (inward.every((x) => x.state !== 'own' && x.coverers.includes(h))) {
         const rooks = typeAt(c, ch) === 'r' && typeAt(c, h) === 'r'
-        return { ...(rooks ? {} : { nameZh: '梯子杀', nameEn: 'Ladder Mate' }), attackerSquares: [ch, h], keySquares: [c.king, ...inward.map((x) => x.s!)], lines: [checkLine(c, ch), ...inward.map((x) => [h, x.s!] as [Square, Square])] }
+        return { ...(rooks ? {} : { id: 'queen-ladder' as const }), attackerSquares: [ch, h], keySquares: [c.king, ...inward.map((x) => x.s!)], lines: [checkLine(c, ch), ...inward.map((x) => [h, x.s!] as [Square, Square])] }
       }
     }
   }
   return null
 }
 
-// Back-rank mate (底线杀): king on its own back rank, a rook or queen checks along that rank, and the
-// king is shut in by its own men on the rank in front: every square in front is the king's own man or
-// covered by another attacker, with at least two of them its own men.
+// Back-rank mate (底线杀), lichess tagger rule: king on its own back rank, a rook or queen checks
+// along that rank, and EVERY square on the rank in front holds the king's own man, none of them
+// attacked (the king is shut in purely by its own men).
 function backRankMate(c: Ctx): Hit | null {
   if (c.kr !== backRank(c)) return null
   const ch = singleChecker(c, 'r', 'a')
   if (ch === null || rankOf(ch) !== c.kr) return null
   const front = c.nbrs.filter((x) => x.s !== null && x.dr === c.fwd)
-  if (!front.every((x) => x.state === 'own' || x.coverers.some((s) => s !== ch))) return null
-  const own = front.filter((x) => x.state === 'own').map((x) => x.s!)
-  if (own.length < 2) return null
+  if (!front.every((x) => x.state === 'own' && attackersOf(c.open, x.s!, c.attacker).length === 0)) return null
+  const own = front.map((x) => x.s!)
   return { attackerSquares: [ch], keySquares: [c.king, ...own], lines: [checkLine(c, ch)] }
 }
 
@@ -486,88 +506,152 @@ function krBox(c: Ctx): Hit | null {
   return { attackerSquares: [r, k], keySquares: [c.king], lines: [[r, c.king]] }
 }
 
-interface PatternDef { id: NamedMateId; nameZh: string; nameEn: string; descZh: string; descEn: string; test: (c: Ctx) => Hit | null }
-
-export const NAMED_MATE_PATTERNS: readonly PatternDef[] = [
-  { id: 'fools-mate', nameZh: '二步杀', nameEn: "Fool's Mate", test: foolsMate,
-    descZh: '最快的将死：自己推开 f、g 兵，后从斜线直接将死原位的王。', descEn: 'The fastest mate: the f- and g-pawns open the diagonal and the queen mates the king on its home square.' },
-  { id: 'scholars-mate', nameZh: '四步杀', nameEn: "Scholar's Mate", test: scholarsMate,
-    descZh: '后在象的保护下吃掉 f7（f2）兵将死，那是开局时只有王保护的弱点。', descEn: 'The queen takes on f7 (f2), protected by the bishop: the square only the king defends at the start.' },
-  { id: 'legals-mate', nameZh: '列加尔杀', nameEn: "Légal's Mate", test: legalsMate,
-    descZh: '弃后后用象和两匹马将死：三个轻子封住所有出路。', descEn: 'After giving up the queen, a bishop and two knights cover every escape and mate.' },
-  { id: 'smothered', nameZh: '闷杀', nameEn: 'Smothered Mate', test: smothered,
-    descZh: '王被自己的子团团围住，马一将就无路可走。', descEn: 'The king is hemmed in by its own pieces, so a single knight check is mate.' },
-  { id: 'arabian', nameZh: '阿拉伯杀', nameEn: 'Arabian Mate', test: arabian,
-    descZh: '王在角落，车贴身将军，马同时保护车并封住另一格。', descEn: 'King in the corner: the rook checks from next door, the knight guards the rook and the last square.' },
-  { id: 'anastasia', nameZh: '阿纳斯塔西娅杀', nameEn: "Anastasia's Mate", test: anastasia,
-    descZh: '王在边线被自己的兵挡住，马封住两侧，车或后沿边线将死。', descEn: 'The king is pinned to the edge by its own pawn; the knight covers both sides and the rook or queen mates along the file.' },
-  { id: 'hook', nameZh: '钩形杀', nameEn: 'Hook Mate', test: hook,
-    descZh: '车贴身将军，马保护车、兵保护马，王被自己的兵挡住退路。', descEn: 'Rook checks at close range, knight guards rook, pawn guards knight, and the king\'s own pawn blocks the escape.' },
-  { id: 'morphy', nameZh: '莫菲杀', nameEn: "Morphy's Mate", test: morphy,
-    descZh: '王在角落，象沿长斜线将军，车封住旁边的线。', descEn: 'King in the corner: the bishop checks along the long diagonal while a rook seals the adjacent file.' },
-  { id: 'pillsbury', nameZh: '皮尔斯伯里杀', nameEn: "Pillsbury's Mate", test: pillsbury,
-    descZh: '车沿直线将军，象控制角格，王被自己的子挡住另一侧。', descEn: 'The rook checks down the file, the bishop controls the corner and the king\'s own piece blocks the other side.' },
-  { id: 'opera', nameZh: '歌剧院杀', nameEn: 'Opera Mate', test: opera,
-    descZh: '车在底线贴身将军，象从远处保护它（莫菲 1858 年歌剧院对局）。', descEn: 'The rook mates on the back rank next to the king, protected by a bishop (Morphy, Paris Opera 1858).' },
-  { id: 'boden', nameZh: '博登杀', nameEn: "Boden's Mate", test: boden,
-    descZh: '两只象在交叉的斜线上配合，将死被自己的子堵住的王。', descEn: 'Two bishops on criss-crossing diagonals mate a king blocked by its own pieces.' },
-  { id: 'double-bishop', nameZh: '双象杀', nameEn: 'Double Bishop Mate', test: doubleBishop,
-    descZh: '两只象沿相邻的平行斜线配合，一个将军，一个封住退路。', descEn: 'Two bishops on adjacent parallel diagonals: one checks, the other cuts off the escape.' },
-  { id: 'damiano', nameZh: '达米亚诺杀', nameEn: "Damiano's Mate", test: damiano,
-    descZh: '兵在 g6 保护后，后在 h7 将死底线上的王。', descEn: 'A pawn on g6 protects the queen as it mates on h7.' },
-  { id: 'lolli', nameZh: '洛利杀', nameEn: "Lolli's Mate", test: lolli,
-    descZh: '兵在 f6 保护后，后冲到 g7 将死王。', descEn: 'With a pawn on f6 for support, the queen mates on g7.' },
-  { id: 'epaulette', nameZh: '肩章杀', nameEn: 'Epaulette Mate', test: epaulette,
-    descZh: '王两侧被自己的子像肩章一样堵住，后从正前方隔一格将死。', descEn: 'The king\'s own pieces sit on both sides like epaulettes; the queen mates from two squares in front.' },
-  { id: 'swallows-tail', nameZh: '燕尾杀', nameEn: "Swallow's Tail Mate", test: swallowsTail,
-    descZh: '受保护的后正面贴身将军，王身后两个斜角被自己的子堵住。', descEn: 'A protected queen checks face to face; the two squares diagonally behind the king are blocked by its own pieces.' },
-  { id: 'dovetail', nameZh: '鸽尾杀', nameEn: 'Dovetail Mate', test: dovetail,
-    descZh: '受保护的后从斜角贴身将军，后够不到的两格被王自己的子堵住。', descEn: 'A protected queen checks diagonally next to the king; the two squares it cannot reach are blocked by the king\'s own pieces.' },
-  // name is 双车杀 / "Ladder Mate (Two Rooks)" for two rooks; the hit overrides it to 梯子杀 / "Ladder Mate" when a queen takes part
-  { id: 'ladder', nameZh: '双车杀', nameEn: 'Ladder Mate (Two Rooks)', test: ladder,
-    descZh: '两个重子在相邻的两条线上交替推进，一个将军，一个封线，把王逼死在边线。', descEn: 'Two heavy pieces on neighbouring lines: one checks along the edge, the other seals the next line.' },
-  { id: 'back-rank', nameZh: '底线杀', nameEn: 'Back-Rank Mate', test: backRankMate,
-    descZh: '王被自己的兵挡在底线，车或后沿底线将死。', descEn: 'The king is shut in on its back rank by its own pawns and a rook or queen mates along the rank.' },
-  { id: 'corridor', nameZh: '走廊杀', nameEn: 'Corridor Mate', test: corridor,
-    descZh: '王被自己的子夹在一条“走廊”里，车或后顺着走廊将死。', descEn: 'The king\'s own pieces wall it into a corridor and a rook or queen mates along it.' },
-  { id: 'kq-mate', nameZh: '王后杀王', nameEn: 'King and Queen Mate', test: kqMate,
-    descZh: '基本杀法：王和后配合，把单王逼到边线将死。', descEn: 'Basic mate: king and queen drive the lone king to the edge.' },
-  { id: 'kr-box', nameZh: '王车杀王', nameEn: 'King and Rook Box Mate', test: krBox,
-    descZh: '基本杀法：车把王关进越来越小的方框，王来帮忙，在边线将死。', descEn: 'Basic mate: the rook shrinks the box, the king helps, and the lone king is mated on the edge.' },
+/** Predicates in priority order: the first match wins (more specific patterns first). */
+const MATE_PATTERN_ORDER: readonly { id: MatePatternId; test: (c: Ctx) => Hit | null }[] = [
+  { id: 'fools', test: foolsMate },
+  { id: 'scholars', test: scholarsMate },
+  { id: 'legal', test: legalsMate },
+  { id: 'smothered', test: smothered },
+  { id: 'arabian', test: arabian },
+  { id: 'anastasia', test: anastasia },
+  { id: 'hook', test: hook },
+  { id: 'morphy', test: morphy },
+  { id: 'pillsbury', test: pillsbury },
+  { id: 'opera', test: opera },
+  { id: 'boden', test: boden },
+  { id: 'double-bishop', test: doubleBishop },
+  { id: 'damiano', test: damiano },
+  { id: 'lolli', test: lolli },
+  { id: 'epaulette', test: epaulette },
+  { id: 'swallows-tail', test: swallowsTail },
+  { id: 'dovetail', test: dovetail },
+  { id: 'ladder', test: ladder }, // returns id 'queen-ladder' when a queen is one of the two pieces
+  { id: 'back-rank', test: backRankMate },
+  { id: 'corridor', test: corridor },
+  { id: 'kq-mate', test: kqMate },
+  { id: 'kr-box', test: krBox },
 ]
 
-/**
- * Course lessons that teach a pattern. The chess course in src/course/ still holds the xiangqi
- * mate lessons from the fork (白脸将, 重炮 … on 9x10 boards), so no chess lesson exists yet.
- * Fill this map when chess mate lessons ship.
- */
-export const MATE_LESSON_IDS: Partial<Record<NamedMateId, string>> = {}
+export interface MatePatternInfo {
+  nameZh: string; nameEn: string
+  /** one sentence, <= 40 Han characters / <= 110 Latin characters */
+  blurbZh: string; blurbEn: string
+  /** optional, winner card only */
+  quipZh?: string; quipEn?: string
+  /** loser card quip (design: only Scholar's has one) */
+  loserQuipZh?: string; loserQuipEn?: string
+  /** chess has no mate lessons yet (src/course is xiangqi residue): always absent */
+  lessonId?: string
+}
 
-function toResult(def: PatternDef, hit: Hit): NamedMate {
-  const lessonId = MATE_LESSON_IDS[def.id]
-  return { id: def.id, nameZh: def.nameZh, nameEn: def.nameEn, descZh: def.descZh, descEn: def.descEn, ...hit, ...(lessonId ? { lessonId } : {}) }
+/** Names and one-liners. Each blurb describes what the predicate actually checks. */
+export const MATE_PATTERNS: Record<MatePatternId, MatePatternInfo> = {
+  fools: { nameZh: '二步杀', nameEn: "Fool's Mate",
+    blurbZh: '自己推开 f、g 兵，后从斜线直接将死还在原位的王。', blurbEn: 'The f- and g-pawns open the diagonal to the king, and the queen mates on h4 (h5).',
+    quipZh: '两步棋，不可能更快了。', quipEn: 'Two moves. No game can end sooner.' },
+  scholars: { nameZh: '四步杀', nameEn: "Scholar's Mate",
+    blurbZh: '后在象的保护下吃掉 f7（f2）兵，王还没离开原位。', blurbEn: 'Queen and bishop meet on f7 (f2) before the defender has developed.',
+    quipZh: '谁都会中一次这招。', quipEn: 'Four moves. Everyone falls for it once.',
+    loserQuipZh: '谁都会中一次，这次轮到你了。', loserQuipEn: 'Everyone falls for it once. That was yours.' },
+  legal: { nameZh: '莱加尔杀', nameEn: "Légal's Mate",
+    blurbZh: '先弃掉后，再用两匹马和一只象把王将死。', blurbEn: 'After the queen is given up, two knights and a bishop mate the king.' },
+  smothered: { nameZh: '闷杀', nameEn: 'Smothered Mate',
+    blurbZh: '王四周全是自己的子，马一将军就无路可走。', blurbEn: 'A knight gives check and every square around the king is taken by its own pieces.' },
+  arabian: { nameZh: '阿拉伯杀', nameEn: 'Arabian Mate',
+    blurbZh: '王在角落，车贴身将军，马保护车并封住最后一格。', blurbEn: 'Rook next to the cornered king, protected by a knight that also takes the last flight square.' },
+  anastasia: { nameZh: '安娜斯塔西娅杀', nameEn: "Anastasia's Mate",
+    blurbZh: '马封住王旁边的两格，车或后沿边线将死。', blurbEn: 'A knight takes the two flight squares next to the king, and a rook or queen mates on the edge file.' },
+  hook: { nameZh: '钩形杀', nameEn: 'Hook Mate',
+    blurbZh: '车贴身将军，马护车、兵护马，王被自己的兵挡住。', blurbEn: "Rook checks next to the king, knight guards rook, pawn guards knight; the king's own pawn blocks it." },
+  morphy: { nameZh: '莫菲杀', nameEn: "Morphy's Mate",
+    blurbZh: '王在角落，象沿长斜线将军，车封住旁边的线。', blurbEn: 'King in the corner: the bishop checks on the long diagonal while a rook seals the next file.' },
+  pillsbury: { nameZh: '皮尔斯伯里杀', nameEn: "Pillsbury's Mate",
+    blurbZh: '车沿直线将军，象控制角格，王被自己的子堵住另一侧。', blurbEn: "The rook checks down the file, a bishop holds the corner, the king's own piece blocks the other side." },
+  opera: { nameZh: '歌剧院杀', nameEn: 'Opera Mate',
+    blurbZh: '车在底线贴着王将军，象从远处保护它。', blurbEn: 'A rook mates next to the king on its back rank, protected from afar by a bishop.' },
+  boden: { nameZh: '博登杀', nameEn: "Boden's Mate",
+    blurbZh: '两只象在交叉的斜线上，将死被自己的子堵住的王。', blurbEn: 'Two bishops on crossing diagonals mate a king hemmed in by its own pieces.' },
+  'double-bishop': { nameZh: '双象杀', nameEn: 'Double Bishop Mate',
+    blurbZh: '两只象在相邻的平行斜线上，一个将军，一个封退路。', blurbEn: 'Two bishops on neighbouring parallel diagonals: one checks, the other cuts off the escape.' },
+  damiano: { nameZh: '达米亚诺杀', nameEn: "Damiano's Mate",
+    blurbZh: '兵在 g6 护住后，后在 h7 将死底线上的王。', blurbEn: 'A pawn on g6 protects the queen as it mates on h7.' },
+  lolli: { nameZh: '洛利杀', nameEn: "Lolli's Mate",
+    blurbZh: '兵在 f6 护住后，后冲到 g7 将死王。', blurbEn: 'With a pawn on f6 for support, the queen mates on g7.' },
+  epaulette: { nameZh: '肩章杀', nameEn: 'Epaulette Mate',
+    blurbZh: '王两侧被自己的子像肩章一样堵住，后从正前方将死。', blurbEn: "The king's own pieces stand on both sides of it like epaulettes, and the queen mates from the front." },
+  'swallows-tail': { nameZh: '燕尾杀', nameEn: "Swallow's Tail Mate",
+    blurbZh: '受保护的后正面贴身将军，王身后两个斜角被自己的子堵住。', blurbEn: "A protected queen checks face to face; the two squares diagonally behind the king hold its own men." },
+  dovetail: { nameZh: '鸽尾杀', nameEn: 'Dovetail Mate',
+    blurbZh: '受保护的后斜着贴身将军，后够不到的两格被王自己的子堵住。', blurbEn: "A protected queen checks from a diagonal; the two squares it can't reach hold the king's own men." },
+  ladder: { nameZh: '双车杀', nameEn: 'Ladder Mate (Two Rooks)',
+    blurbZh: '两辆车在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'Two rooks on neighbouring lines: one checks along the edge, the other seals the next line.' },
+  'queen-ladder': { nameZh: '梯子杀', nameEn: 'Ladder Mate',
+    blurbZh: '后和车在相邻两条线上，一个将军一个封线，把王逼死在边上。', blurbEn: 'Queen and rook on neighbouring lines: one checks along the edge, the other seals the next line.' },
+  'back-rank': { nameZh: '底线杀', nameEn: 'Back-Rank Mate',
+    blurbZh: '王被自己的兵挡在底线，车或后沿底线将死。', blurbEn: 'The king is walled in by its own pawns, and a rook or queen mates along the back rank.',
+    quipEn: 'Players call the missing escape square "luft": air.' },
+  corridor: { nameZh: '走廊杀', nameEn: 'Corridor Mate',
+    blurbZh: '王被自己的子夹在一条走廊里，车或后顺着走廊将死。', blurbEn: "The king's own pieces wall it into a corridor and a rook or queen mates along it." },
+  'kq-mate': { nameZh: '王后杀王', nameEn: 'King and Queen Mate',
+    blurbZh: '基本杀法：王和后配合，把单王逼到边上将死。', blurbEn: 'Basic mate: king and queen drive the lone king to the edge.' },
+  'kr-box': { nameZh: '王车杀王', nameEn: 'King and Rook Box Mate',
+    blurbZh: '基本杀法：车把王关进越来越小的方框，王来帮忙。', blurbEn: 'Basic mate: the rook shrinks the box, the king helps, and the lone king is mated on the edge.' },
+}
+
+const SLIDERS: readonly PieceType[] = ['r', 'e', 'a']
+
+/** Every on-board neighbour of the king with the reason it is unavailable. Prefers pattern pieces as `by`. */
+function escapesFor(c: Ctx, patternPieces: Square[]): MateEscape[] {
+  const out: MateEscape[] = []
+  for (const n of c.nbrs) {
+    if (n.s === null) continue
+    if (n.state === 'own') { out.push({ square: n.s, reason: 'own' }); continue }
+    const onLine = c.checkers.some((ch) => {
+      if (!SLIDERS.includes(typeAt(c, ch)!)) return false
+      const d = lineDir(c, ch)
+      if (!d) return false
+      const behind = n.df === -d[0] && n.dr === -d[1]
+      const between = n.df === d[0] && n.dr === d[1] && n.s !== ch
+      return behind || between
+    })
+    if (onLine) { out.push({ square: n.s, reason: 'line' }); continue }
+    const by = n.coverers.find((s) => patternPieces.includes(s) && !c.checkers.includes(s)) ?? n.coverers.find((s) => patternPieces.includes(s)) ?? n.coverers[0]
+    out.push({ square: n.s, reason: 'guarded', by })
+  }
+  return out
+}
+
+function toMatch(c: Ctx, id: MatePatternId, hit: Hit): MatePatternMatch {
+  const pieceSquares = [...new Set([...c.checkers, ...hit.attackerSquares])].slice(0, 5)
+  const pieces = pieceSquares.map((square) => ({ square, role: (c.checkers.includes(square) ? 'checker' : 'guard') as MateRole }))
+  const escapes = escapesFor(c, pieceSquares)
+  const lines: MateLine[] = c.checkers.map((from) => ({ kind: 'check' as const, from, to: c.king }))
+  for (const e of escapes) {
+    if (e.reason === 'guarded' && e.by !== undefined && pieceSquares.includes(e.by) && !c.checkers.includes(e.by)) lines.push({ kind: 'control', from: e.by, to: e.square })
+  }
+  return { id, king: c.king, pieces, lines, escapes }
 }
 
 /** The named pattern of a checkmate, or null (show plain 将死 / Checkmate). */
-export function classifyNamedMate(before: Position, move: Move, after: Position, opts: NamedMateOptions = {}): NamedMate | null {
+export function classifyMate(before: Position, move: Move, after: Position, opts: MateOptions = {}): MatePatternMatch | null {
   const c = buildCtx(before, move, after, opts.ply)
   if (!c) return null
-  for (const def of NAMED_MATE_PATTERNS) {
+  for (const def of MATE_PATTERN_ORDER) {
     const hit = def.test(c)
-    if (hit) return toResult(def, hit)
+    if (hit) return toMatch(c, hit.id ?? def.id, hit)
   }
   return null
 }
 
 /** Every pattern whose predicate matches (for tests and debugging overlap). */
-export function matchAllNamedMates(before: Position, move: Move, after: Position, opts: NamedMateOptions = {}): NamedMateId[] {
+export function matchAllMates(before: Position, move: Move, after: Position, opts: MateOptions = {}): MatePatternId[] {
   const c = buildCtx(before, move, after, opts.ply)
   if (!c) return []
-  return NAMED_MATE_PATTERNS.filter((def) => def.test(c) !== null).map((def) => def.id)
+  return MATE_PATTERN_ORDER.flatMap((def) => { const hit = def.test(c); return hit ? [hit.id ?? def.id] : [] })
 }
 
-/** Convenience: classify the last move of a game given as positions + moves (positions[i+1] = positions[i] after moves[i]). */
-export function classifyGameMate(positions: readonly Position[], moves: readonly Move[]): NamedMate | null {
+/** Convenience: classify the last move of a game (positions[i+1] = positions[i] after moves[i]); passes ply = moves.length. */
+export function classifyGameMate(positions: readonly Position[], moves: readonly Move[]): MatePatternMatch | null {
   if (!moves.length || positions.length !== moves.length + 1) return null
-  return classifyNamedMate(positions[moves.length - 1], moves[moves.length - 1], positions[moves.length], { ply: moves.length })
+  return classifyMate(positions[moves.length - 1], moves[moves.length - 1], positions[moves.length], { ply: moves.length })
 }
