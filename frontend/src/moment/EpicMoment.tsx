@@ -105,8 +105,15 @@ export default function EpicMoment({ scene, startedAt, delayMs, wrapRef, boardSu
     let slowChecked = false
     const env: MomentEnv = { W, H, rect: { x: 0, y: 0, w: 0, h: 0 }, unit: 1, cam: NO_CAMERA }
 
+    // set on the wrapper from the first drawn frame until unmount: the Board hides the piece the canvas draws
+    // only then (no empty square before the moment starts, no upright flash between the last frame and settle)
+    let live = false
     const frame = (now: number) => {
       const t = now - startedAt - delayMs
+      if (t >= 0 && !live) {
+        live = true
+        wrap.dataset.epicLive = '1'
+      }
       if (t >= scene.duration) {
         cleanupVisuals()
         return
@@ -199,6 +206,7 @@ export default function EpicMoment({ scene, startedAt, delayMs, wrapRef, boardSu
       document.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', resize)
       cleanupVisuals()
+      delete wrap.dataset.epicLive
     }
     // the moment is one run: scene and start time identify it
     // eslint-disable-next-line react-hooks/exhaustive-deps

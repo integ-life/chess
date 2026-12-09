@@ -2388,7 +2388,7 @@ span.opening-chip { cursor: default; }
 }
 
 /* Epic end moment (moment/EpicMoment.tsx): the canvas draws the falling king, the Board hides its own meanwhile */
-.chess-piece.board-piece-hidden { opacity: 0; }
+[data-epic-live] .chess-piece.board-piece-hidden { opacity: 0; }
 /* the loser's floating "Play again" (only when the card's primary button is below the fold) */
 .epic-pill {
   position: fixed;
