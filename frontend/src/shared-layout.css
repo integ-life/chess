@@ -8,7 +8,9 @@
    shrinks to its dot, and the update notice keeps only its title and actions, so the page starts high. */
 @media(max-width:640px) {
   .shared-chess-header .app-header__row { flex-wrap:nowrap; gap:8px; padding:6px 12px; }
-  .shared-chess-header .app-header nav.app-nav { flex:1 1 auto; min-width:0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .shared-chess-header .app-header nav.app-nav { flex:1 1 auto; min-width:0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent); }
+  /* The fade hints that more tabs scroll in; padding lets the last tab scroll fully clear of it. */
+  .shared-chess-header .app-header nav.app-nav::after { content:''; flex:0 0 20px; }
   .shared-chess-header .app-header nav.app-nav::-webkit-scrollbar { display:none; }
   .shared-chess-header .app-nav-link { flex:0 0 auto; padding-left:10px; padding-right:10px; white-space:nowrap; display:inline-flex; align-items:center; }
   .shared-chess-header .app-install { flex:0 0 auto; padding-left:10px; padding-right:10px; }

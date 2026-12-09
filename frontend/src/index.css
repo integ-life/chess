@@ -392,7 +392,7 @@ html[data-board-theme='starlight'] {
   stroke: var(--chess-coord-halo, rgb(255 248 230 / 0.7));
   stroke-width: 3px;
   paint-order: stroke fill;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   opacity: 0.9;
 }
