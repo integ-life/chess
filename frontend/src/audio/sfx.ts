@@ -404,10 +404,19 @@ export function play(name: string, options: PlayOptions = {}): PlayHandle | null
   }
 }
 
+/**
+ * May we call navigator.vibrate now? Chrome blocks it (and logs a console error) until the user has tapped the
+ * page, e.g. when a game ends right after a reload without any tap; skip quietly instead.
+ */
+export function vibrationAllowed(nav: { vibrate?: unknown; userActivation?: { hasBeenActive: boolean } } | undefined): boolean {
+  if (!nav || typeof nav.vibrate !== 'function') return false
+  return nav.userActivation ? nav.userActivation.hasBeenActive : true
+}
+
 /** Short vibration: a named kind or an explicit pattern. Off with sound off or prefers-reduced-motion. */
 export function haptic(kind: HapticKind | number | number[]): boolean {
   if (!soundEnabled() || reducedMotion()) return false
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false
+  if (typeof navigator === 'undefined' || !vibrationAllowed(navigator)) return false
   try {
     return navigator.vibrate(typeof kind === 'string' ? HAPTICS[kind] : kind)
   } catch {
