@@ -143,8 +143,8 @@ const raw: Record<string, OpeningFamilyInfo> = {
   },
   'Benoni Defense': {
     nameZh: '别诺尼防御',
-    descZh: '1.d4 Nf6 2.c4 c5 3.d5，黑方让白方兵挺进，形成不对称结构。',
-    descEn: '1.d4 Nf6 2.c4 c5 3.d5: Black lets the d-pawn advance for an unbalanced structure.',
+    descZh: '1.d4 Nf6 2.c4 c5 3.d5 e6，黑方让白方兵挺进，形成不对称结构。',
+    descEn: '1.d4 Nf6 2.c4 c5 3.d5 e6: Black lets the d-pawn advance for an unbalanced structure.',
     planZh: '黑方 g6 出象，用 …b5 在后翼多兵推进；白方利用中心空间推进 e4-e5。',
     planEn: 'Black fianchettoes and pushes the queenside majority with ...b5; White uses central space to push e4-e5.',
   },

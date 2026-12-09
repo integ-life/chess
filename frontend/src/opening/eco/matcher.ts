@@ -5,6 +5,7 @@ import { START_FEN, fromFEN } from '../../chess/fen'
 import { positionKey } from '../../chess/epd'
 import { applyMove } from '../../chess/movegen'
 import { moveFromICCS } from '../../chess/notation'
+import { isLegal } from '../../chess/position'
 import type { Move, Position } from '../../chess/types'
 import { OPENING_FAMILIES, familyOf } from './families'
 
@@ -56,11 +57,19 @@ export interface OpeningBook {
   named: Map<string, number>
   /** keys of every position on any book line (including intermediates and the start) */
   inBook: Set<string>
+  /** position key -> book continuations from that position (UCI), in book order */
+  next: Map<string, string[]>
 }
 
 export function buildOpeningBook(data: EcoBookData): OpeningBook {
   const named = new Map<string, number>()
   const inBook = new Set<string>()
+  const next = new Map<string, string[]>()
+  const addNext = (key: string, uci: string) => {
+    const list = next.get(key)
+    if (!list) next.set(key, [uci])
+    else if (!list.includes(uci)) list.push(uci)
+  }
   // book lines share long prefixes; cache position + key per UCI prefix
   const cache = new Map<string, { pos: Position; key: string }>()
   const start = fromFEN(START_FEN)
@@ -71,19 +80,20 @@ export function buildOpeningBook(data: EcoBookData): OpeningBook {
     let entry = startEntry
     for (const uci of moves.split(' ')) {
       prefix = prefix ? `${prefix} ${uci}` : uci
-      let next = cache.get(prefix)
-      if (!next) {
+      addNext(entry.key, uci)
+      let child = cache.get(prefix)
+      if (!child) {
         const pos = applyMove(entry.pos, moveFromICCS(uci))
-        next = { pos, key: positionKey(pos) }
-        cache.set(prefix, next)
-        inBook.add(next.key)
+        child = { pos, key: positionKey(pos) }
+        cache.set(prefix, child)
+        inBook.add(child.key)
       }
-      entry = next
+      entry = child
     }
     // first line wins on a duplicate final position (the shipped book has none; build script checks)
     if (!named.has(entry.key)) named.set(entry.key, index)
   })
-  return { data, named, inBook }
+  return { data, named, inBook, next }
 }
 
 export function openingInfo(book: OpeningBook, index: number): OpeningInfo {
@@ -121,7 +131,7 @@ export function matchOpening(book: OpeningBook, moves: readonly (string | Move)[
     const raw = moves[i]
     try {
       const move = typeof raw === 'string' ? moveFromICCS(raw) : raw
-      if (!pos.board[move.from] || pos.board[move.from]!.color !== pos.turn) break
+      if (!isLegal(pos, move)) break
       pos = applyMove(pos, move)
     } catch {
       break
@@ -137,10 +147,16 @@ export function matchOpening(book: OpeningBook, moves: readonly (string | Move)[
 }
 
 let loading: Promise<OpeningBook> | null = null
+let loaded: OpeningBook | null = null
+
+/** The book if loadOpeningBook() has finished, else null (lets synchronous callers degrade to "no label"). */
+export function loadedOpeningBook(): OpeningBook | null {
+  return loaded
+}
 
 /** Lazily load and index the book (separate chunk). The promise is cached. */
 export function loadOpeningBook(): Promise<OpeningBook> {
-  loading ??= import('./eco-book.json').then((m) => buildOpeningBook(m.default as EcoBookData)).catch((err) => {
+  loading ??= import('./eco-book.json').then((m) => (loaded = buildOpeningBook(m.default as EcoBookData))).catch((err) => {
     loading = null
     throw err
   })
