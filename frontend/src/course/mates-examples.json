@@ -214,13 +214,13 @@
       { "san": "Rd1", "solve": false, "why": { "zh": "另一只车上来，继续攻击被牵制的 d7 车。", "en": "The second rook joins the attack on the pinned rook on d7." } },
       { "san": "Qe6", "solve": false, "why": { "zh": "黑方想换后解围。", "en": "Black offers a queen trade to break the attack." } },
       { "san": "Bxd7+", "solve": false, "why": { "zh": "象吃车并将军。这时还不是强制将死，黑方有几种应法。", "en": "The bishop takes the rook with check. It is not a forced mate yet; Black has several replies." } },
-      { "san": "Nxd7", "solve": false, "why": { "zh": "黑马吃回象，离开了 f6。现在 b8 和 d8 都只靠这匹马保护。", "en": "The knight takes back and leaves f6. Now only this knight guards b8 and d8." } },
+      { "san": "Nxd7", "solve": false, "why": { "zh": "黑马吃回象，离开了 f6。现在这匹马既保护 b8，又挡在 d 线上，挡住 d1 车去 d8 的路。", "en": "The knight takes back and leaves f6. Now it both guards b8 and blocks the d-file, keeping the d1 rook away from d8." } },
       { "san": "Qb8+", "solve": true,
         "traps": [
           { "san": "Qxe6+", "note": { "zh": "Qxe6+？黑方 fxe6 换掉后，进攻就结束了。", "en": "Qxe6+? fxe6 trades queens and the attack is over." } },
           { "san": "Rxd7", "note": { "zh": "Rxd7？这不是将军，黑方可以 Qxd7 或 Kxd7 把车吃掉。", "en": "Rxd7? It is not a check, and Black simply takes the rook with Qxd7 or Kxd7." } }
         ],
-        "why": { "zh": "弃后！后到 b8 将军，黑方只能用 d7 马吃后，这匹马一走，d8 就没人保护了。", "en": "A queen sacrifice. The only answer to the check is Nxb8, and once the knight leaves d7 nobody guards d8." } },
+        "why": { "zh": "弃后！后到 b8 将军，黑方只能用 d7 马吃后。这匹马一离开 d7，d 线就通了，车可以直接冲到 d8。", "en": "A queen sacrifice. The only answer to the check is Nxb8, and once the knight leaves d7 the d-file is open and the rook can run to d8." } },
       { "san": "Nxb8", "solve": false, "why": { "zh": "唯一的合法着。", "en": "The only legal move." } },
       { "san": "Rd8#", "solve": true,
         "why": { "zh": "车在 d8 贴着王将军，g5 象沿斜线保护车，同时控制 e7。d7 被车控制，f7 和 f8 是黑方自己的兵和象。", "en": "The rook checks from d8, protected along the diagonal by the g5 bishop, which also covers e7. The rook covers d7, and f7 and f8 hold Black's own pawn and bishop." } }
@@ -235,7 +235,7 @@
     "steps": [
       { "san": "Qxf6", "solve": true,
         "traps": [
-          { "san": "Bxf6", "note": { "zh": "Bxf6？黑方 gxf6 吃回象，长斜线上没有象了，下一步没有将死。", "en": "Bxf6? gxf6 takes the bishop back; with no bishop on the long diagonal there is no mate next move." } },
+          { "san": "Bxf6", "note": { "zh": "Bxf6？黑方不必吃象（吃了反而 Qxf6# 将死）：走 Kg8，或者 Bg4 挡住 g 线，下一步就没有将死了。", "en": "Bxf6? Black does not have to take (gxf6 would lose to Qxf6#): Kg8, or Bg4 blocking the g-file, and there is no mate next move." } },
           { "san": "Rxg7", "note": { "zh": "Rxg7？车没有保护，黑王直接吃车（Kxg7）。", "en": "Rxg7? The rook is unprotected and the king simply takes it (Kxg7)." } }
         ],
         "why": { "zh": "弃后吃马！f6 马挡住了 b2 象的长斜线。黑方吃后，g 线和长斜线就都打开了；不吃，Qxg7# 也是将死（g7 有车和象保护）。", "en": "The queen takes the knight that was blocking the b2 bishop's long diagonal. If Black takes back, the g-file and the diagonal open; if not, Qxg7# is mate anyway, with rook and bishop guarding g7." } },

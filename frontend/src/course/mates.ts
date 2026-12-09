@@ -203,7 +203,7 @@ const prose: LessonProse[] = [
     explanation: [
       { title: { zh: '不易位的王最危险', en: 'An uncastled king is a target' }, body: { zh: '王留在 e8，中间的线一旦打开，对方的车就能直接冲到底线。歌剧院对局里黑方一直没有易位，莫菲十七步就将死了对手。', en: 'A king left on e8 is exposed as soon as the centre opens, because enemy rooks can run straight to the back rank. In the Opera Game Black never castled, and Morphy mated in seventeen moves.' } },
       { title: { zh: '牵制和出子速度', en: 'Pins and development' }, body: { zh: '莫菲先出子，再用象牵制黑方的马，让它们动弹不得。被牵制的子保护不了别的格子，后面的连续弃子正是建立在这一点上。', en: 'Morphy developed first, then pinned Black\'s knights with his bishops so they could not move. A pinned piece cannot defend anything else, and that is what made his later sacrifices work.' } },
-      { title: { zh: '弃后引开最后一个防守子', en: 'A queen sacrifice removes the last defender' }, body: { zh: 'Qb8+ 弃后，逼 d7 马离开去吃后，d8 就没人保护了。这时 Rd8# 由 g5 象从斜线保护，黑王无路可走。', en: 'Qb8+ sacrifices the queen so the d7 knight has to leave to take it, and nobody guards d8 any more. Rd8# is then protected by the g5 bishop along the diagonal, and the king has nowhere to go.' } },
+      { title: { zh: '弃后引开最后一个防守子', en: 'A queen sacrifice removes the last defender' }, body: { zh: 'Qb8+ 弃后，逼挡在 d 线上的 d7 马离开去吃后，d 线就通了。这时 Rd8# 由 g5 象从斜线保护，黑王无路可走。', en: 'Qb8+ sacrifices the queen so the d7 knight, which blocks the d-file, has to leave to take it, and the file is open. Rd8# is then protected by the g5 bishop along the diagonal, and the king has nowhere to go.' } },
     ],
     pattern: [
       { zh: '王还在 e8（或 e1），没有易位', en: 'The king is still on e8 (or e1) and has not castled' },
