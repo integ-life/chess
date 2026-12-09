@@ -9,6 +9,10 @@ import { moveFromICCS } from '../chess/notation'
 import { toFEN } from '../chess/fen'
 import { listExplorations } from '../offline/repo'
 import { getPublicQipu } from '../qipu/publicQipu'
+import { useI18n } from '../i18n'
+import { libraryMessages } from '../libraryI18n'
+import LibraryStudyCard from '../components/LibraryStudyCard'
+import ExploreOpeningChip from '../components/ExploreOpeningChip'
 
 export default function ExplorePage() {
   const { id } = useParams<{ id: string }>()
@@ -20,7 +24,8 @@ export default function ExplorePage() {
   const queryKey = params.toString()
   const gameId = params.get('game')
   const qipuId = params.get('qipu')
-  const qipu = qipuId ? getPublicQipu(qipuId) : undefined
+  const { locale } = useI18n()
+  const qipu = useMemo(() => (qipuId ? getPublicQipu(qipuId, locale) : undefined), [qipuId, locale])
   const initialFlipped = params.get('side') === 'b'
   const continuable = useMemo(
     () => existing.filter((e) => !gameId || e.gameId === gameId).slice(0, 4),
@@ -32,6 +37,8 @@ export default function ExplorePage() {
       void s.load(id)
     } else if (qipu) {
       s.loadQipu(qipu)
+    } else if (qipuId) {
+      s.failLoad(libraryMessages[locale].studyNotFound)
     } else {
       s.fresh(params.get('fen') ?? undefined, params.get('game'))
     }
@@ -94,6 +101,7 @@ export default function ExplorePage() {
             <h2 className="text-sm font-semibold text-amber-900">变着树</h2>
             <span className="text-xs text-gray-500">点一步看批注</span>
           </div>
+          <ExploreOpeningChip tree={s.tree} currentNodeId={s.currentNodeId} />
           <VariationTree tree={s.tree} currentNodeId={s.currentNodeId} onSelect={s.goto} compact />
           <div className="mt-3 border-t border-amber-100 pt-3">
             <ViewerBoard
@@ -126,22 +134,7 @@ export default function ExplorePage() {
       </div>
       <div className="flex w-full flex-col gap-3 lg:w-80 lg:gap-4">
         <div className="rounded-lg border border-amber-200 bg-white p-4">
-          {qipu && (
-            <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
-              <p className="font-medium text-amber-950">{qipu.title}</p>
-              <p className="mt-1 leading-5 text-gray-700">{qipu.summary}</p>
-              {qipu.source && (
-                <a
-                  className="mt-2 inline-block text-xs font-medium text-amber-800 hover:text-amber-950"
-                  href={qipu.source.url}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  来源参考：{qipu.source.title}
-                </a>
-              )}
-            </div>
-          )}
+          {qipu && <LibraryStudyCard record={qipu} />}
           <div className="flex items-center gap-2">
             <input
               className="min-w-0 flex-1 rounded-md border border-amber-200 px-2 py-1 text-sm focus:border-amber-500 focus:outline-none"

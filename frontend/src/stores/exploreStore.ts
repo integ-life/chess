@@ -107,6 +107,8 @@ interface ExploreState {
   persisted: boolean
   fresh: (rootFen?: string, gameId?: string | null) => void
   loadQipu: (qipu: QipuRecord) => void
+  /** reset to an empty board and show `error` (e.g. an unknown study id) */
+  failLoad: (error: string) => void
   load: (id: string) => Promise<void>
   setTitle: (t: string) => void
   playMove: (m: Move) => void
@@ -116,6 +118,25 @@ interface ExploreState {
   promote: (nodeId: string) => void
   deleteSubtree: (nodeId: string) => void
   save: () => Promise<void>
+}
+
+// A load that fails must not leave the previous exploration on screen (it could be saved over by mistake):
+// reset to an empty, unsaved board at the start position and keep only the error.
+function failedLoadState(error: string): Partial<ExploreState> {
+  const tree = newTree(START_FEN)
+  return {
+    id: crypto.randomUUID(),
+    title: '',
+    gameId: null,
+    tree,
+    currentNodeId: tree.root.id,
+    dirty: false,
+    loading: false,
+    saving: false,
+    error,
+    createdAt: Date.now(),
+    persisted: false,
+  }
 }
 
 export const useExploreStore = create<ExploreState>((set, get) => ({
@@ -148,6 +169,8 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
     })
   },
 
+  failLoad: (error) => set(failedLoadState(error)),
+
   loadQipu: (qipu) => {
     try {
       const tree = qipuToVariationTree(qipu)
@@ -165,7 +188,7 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         persisted: false,
       })
     } catch (err) {
-      set({ loading: false, error: err instanceof Error ? err.message : String(err) })
+      set(failedLoadState(err instanceof Error ? err.message : String(err)))
     }
   },
 
@@ -188,7 +211,7 @@ export const useExploreStore = create<ExploreState>((set, get) => ({
         persisted: true,
       })
     } catch (err) {
-      set({ loading: false, error: err instanceof Error ? err.message : String(err) })
+      set(failedLoadState(err instanceof Error ? err.message : String(err)))
     }
   },
 

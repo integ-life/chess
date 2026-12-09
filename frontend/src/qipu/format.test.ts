@@ -1,69 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { fromFEN } from '../chess/fen'
-import { moveFromICCS } from '../chess/notation'
-import { isLegal, makeMove } from '../chess/position'
-import practiceExamplesData from '../course/practice-examples.json'
-import type { CourseLineExample } from '../course/pattern'
-import { courseExampleQipuRecords } from '../opening/examples'
-import { catalogQipuRecords } from './catalog'
-import { qipuToVariationTree } from './format'
-import { getPublicQipu, learningQipuRecords, publicQipuRecords } from './publicQipu'
+import { qipuToVariationTree, type QipuRecord } from './format'
 
-const practiceExamples = practiceExamplesData as Record<string, CourseLineExample>
+const record = (line: QipuRecord['line']): QipuRecord => ({ format: 'chess-study-v1', id: 't', title: 't', summary: 'summary', tags: [], line })
 
-describe('qipu format', () => {
-  it('converts public qipu records into variation trees with notes', () => {
-    expect(new Set(publicQipuRecords.map((qipu) => qipu.id)).size).toBe(publicQipuRecords.length)
-    expect(publicQipuRecords.some((qipu) => /^(practice|course-example)-/.test(qipu.id))).toBe(false)
-    for (const qipu of publicQipuRecords) {
-      const tree = qipuToVariationTree(qipu)
-
-      expect(tree.root.note).toBeTruthy()
-      expect(tree.root.children.length).toBeGreaterThan(0)
-      expect(tree.currentNodeId).toBe(tree.root.id)
-    }
-    expect(learningQipuRecords.every((qipu) => qipu.line[0]?.note)).toBe(true)
+describe('study format', () => {
+  it('builds a tree whose root note is the summary and whose moves carry their notes', () => {
+    const tree = qipuToVariationTree(record([{ move: 'e2e4', note: 'centre' }, { move: 'e7e5' }]))
+    expect(tree.root.note).toBe('summary')
+    expect(tree.root.children.map((n) => n.move)).toEqual(['e2e4'])
+    expect(tree.root.children[0].note).toBe('centre')
+    expect(tree.currentNodeId).toBe(tree.root.id)
   })
 
-  it('keeps complete course games when canonical records overlap', () => {
-    for (const qipu of courseExampleQipuRecords) {
-      expect(getPublicQipu(qipu.id)?.line).toEqual(qipu.line)
-    }
-    for (const example of Object.values(practiceExamples)) {
-      expect(getPublicQipu(`canonical-${example.id}`)?.line).toHaveLength((example.fullMoves ?? example.moves).length)
-    }
+  it('imports a variation on move k as a sibling of move k + 1', () => {
+    const tree = qipuToVariationTree(record([
+      { move: 'e2e4', variations: [[{ move: 'c7c5', note: 'Sicilian' }]] },
+      { move: 'e7e5' },
+    ]))
+    const replies = tree.root.children[0].children
+    expect(replies.map((n) => n.move)).toEqual(['e7e5', 'c7c5'])
+    expect(replies[1].note).toBe('Sicilian')
   })
 
-  it('replays every representative canonical game legally', () => {
-    expect(catalogQipuRecords).toHaveLength(48)
-    for (const qipu of catalogQipuRecords) {
-      let position = fromFEN(qipu.rootFen!)
-      for (const entry of qipu.line) {
-        const move = moveFromICCS(entry.move)
-        expect(isLegal(position, move), `${qipu.id}: ${entry.move}`).toBe(true)
-        position = makeMove(position, move)
-      }
-    }
+  it('rejects a move with no piece on its from-square', () => {
+    expect(() => qipuToVariationTree(record([{ move: 'e4e5' }]))).toThrow('no piece on its from-square')
   })
 
-  it('imports variations as sibling branches from the same position', () => {
-    const tree = qipuToVariationTree(publicQipuRecords[0])
-
-    expect(tree.root.children.map((node) => node.move)).toEqual(['h2e2'])
-    expect(tree.root.children[0].children.map((node) => node.move)).toEqual(['h9g7', 'b9c7'])
-    expect(tree.root.children[0].children[1].note).toContain('左马')
-  })
-
-  it('rejects moves whose source square has no piece', () => {
-    expect(() =>
-      qipuToVariationTree({
-        format: 'xiangqi-study-v1',
-        id: 'bad',
-        title: 'bad',
-        summary: 'bad',
-        tags: [],
-        line: [{ move: 'e4e5' }],
-      }),
-    ).toThrow('起点没有棋子')
+  it('rejects an illegal move instead of building a broken tree', () => {
+    expect(() => qipuToVariationTree(record([{ move: 'e2e5' }]))).toThrow('illegal')
+    // the xiangqi residue (an ICCS cannon move) is not a chess move at all
+    expect(() => qipuToVariationTree(record([{ move: 'h2e2' }]))).toThrow()
   })
 })

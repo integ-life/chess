@@ -1,11 +1,22 @@
 import { START_FEN, fromFEN } from '../chess/fen'
 import { moveFromICCS } from '../chess/notation'
-import { makeMove } from '../chess/position'
+import { isLegal, makeMove } from '../chess/position'
 import type { Position } from '../chess/types'
 import type { VariationNode, VariationTree } from '../stores/exploreStore'
 import { mainlineMovesFromTree } from './tree'
 
-export type QipuFormat = 'xiangqi-study-v1'
+/**
+ * `chess-study-v1` is the Library format. The legacy `xiangqi-study-v1` literal is still accepted so the
+ * opening-course examples (opening/examples.ts, another batch's file) keep compiling until they are rewritten;
+ * no record in the Library uses it. Records are never persisted, so no migration is needed.
+ */
+export type QipuFormat = 'chess-study-v1' | 'xiangqi-study-v1'
+
+/** Text in English with an optional Simplified Chinese version; other locales fall back to English. */
+export interface LocalizedText {
+  en: string
+  zh?: string
+}
 
 export interface QipuMove {
   move: string
@@ -81,7 +92,10 @@ function normalizeMove(move: string): string {
 function assertMoveHasPiece(pos: Position, move: string, path: string) {
   const parsed = moveFromICCS(move)
   if (!pos.board[parsed.from]) {
-    throw new Error(`棋谱 ${path} 的 ${move} 起点没有棋子`)
+    throw new Error(`study move ${move} at ${path}: no piece on its from-square`)
+  }
+  if (!isLegal(pos, parsed)) {
+    throw new Error(`study move ${move} at ${path}: illegal in this position`)
   }
 }
 

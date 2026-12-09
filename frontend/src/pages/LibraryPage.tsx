@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { Exploration, Game } from '../api/client'
 import {
   listExplorations,
@@ -10,12 +10,20 @@ import {
 import { useSyncStore } from '../offline/syncQueue'
 import QipuResourcesPage from './QipuResourcesPage'
 import { useI18n } from '../i18n'
+import { playMessages } from '../playI18n'
+import { displayGameTitle, moveCountLabel, resultLabel } from '../play/playLabels'
 
 type Tab = 'games' | 'explorations' | 'resources'
+const tabs: readonly Tab[] = ['games', 'explorations', 'resources']
 
 export default function LibraryPage() {
   const { locale, t } = useI18n()
-  const [tab, setTab] = useState<Tab>('games')
+  const playText = playMessages[locale]
+  // The tab lives in the URL (?tab=resources) so Analysis can link back and Back returns to it.
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('tab') as Tab | null
+  const tab: Tab = requested && tabs.includes(requested) ? requested : 'games'
+  const setTab = (next: Tab) => setParams(next === 'games' ? {} : { tab: next }, { replace: true })
   const [games, setGames] = useState<Game[] | null>(null)
   const [explorations, setExplorations] = useState<Exploration[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,9 +89,9 @@ export default function LibraryPage() {
                 className="flex items-center justify-between rounded-lg border border-amber-200 bg-white p-4"
               >
                 <Link to={`/games/${g.id}`} className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-amber-900">{g.title || t('untitledGame')}</p>
+                  <p className="truncate font-medium text-amber-900">{displayGameTitle(g.title, g.createdAt, locale, playText)}</p>
                   <p className="mt-0.5 text-xs text-gray-500">
-                    {g.moves.length} {t('moves')} · {g.result === '*' ? t('unfinished') : g.result} ·{' '}
+                    {moveCountLabel(g.moves.length, playText)} · {resultLabel(g.result, playText)} ·{' '}
                     {new Date(g.updatedAt).toLocaleString(locale)}
                   </p>
                 </Link>

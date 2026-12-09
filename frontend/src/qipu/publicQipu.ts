@@ -1,136 +1,118 @@
-import type { QipuRecord } from './format'
-import { catalogQipuRecords } from './catalog'
+// Public study records that open in Analysis (/explore?qipu=<id>): the Library's classic games and
+// learning lines, plus the opening-course example games (opening/examples.ts) so course links keep working.
+// Library records are built per locale (zh-CN text where we have it, English otherwise) from SAN, through
+// the app's own move generator, so an illegal score fails loudly in tests instead of in the UI.
+import { START_FEN, fromFEN, toFEN } from '../chess/fen'
+import { applyMove } from '../chess/movegen'
+import { moveToICCS } from '../chess/notation'
+import { moveFromSAN, sanTokens } from '../chess/san'
+import type { Locale } from '../i18n'
 import { courseExampleQipuRecords } from '../opening/examples'
-import practiceExamplesData from '../course/practice-examples.json'
-import type { CourseLineExample } from '../course/pattern'
+import { libraryMessages, type LibraryText } from '../libraryI18n'
+import { classicGames, type ClassicGame } from './classics'
+import type { LocalizedText, QipuMove, QipuRecord } from './format'
+import { libraryStudies, type LibraryStudy, type StudyMove } from './studies'
 
-const practiceExamples = practiceExamplesData as Record<string, CourseLineExample>
-const practiceQipuRecords: QipuRecord[] = Object.values(practiceExamples).map((example) => ({
-  format: 'xiangqi-study-v1',
-  id: `canonical-${example.id}`,
-  title: example.title,
-  rootFen: example.initialFen,
-  summary: '第八阶段计算与复盘课程完整例局',
-  tags: ['计算训练', '实战复盘'],
-  source: { title: example.sourceName, url: example.sourceUrl },
-  line: (example.fullMoves ?? example.moves).map((move) => ({ move })),
-}))
+export const CLASSIC_PREFIX = 'classic-'
+export const STUDY_PREFIX = 'study-'
 
-export const learningQipuRecords: QipuRecord[] = [
-  {
-    format: 'xiangqi-study-v1',
-    id: 'central-cannon-screen-horses',
-    title: '中炮对屏风马：常见出子骨架',
-    summary: '用一条短主线记录中炮、双马、明车和炮路展开，适合在推演页继续补自己的判断。',
-    tags: ['开局布局', '中炮局', '屏风马', '入门'],
-    source: {
-      title: '象棋谱开局分类',
-      url: 'https://www.xqipu.com/',
-      note: '参考公开开局分类名称整理，不复制第三方完整棋谱。',
-    },
-    note: '这是平台内置的学习骨架，不是某一局比赛原谱。每一步批注会在推演页随选中节点展示。',
-    line: [
-      {
-        move: 'h2e2',
-        note: '红方架中炮，先占中路，是中炮体系的起点。',
-        variations: [
-          [
-            {
-              move: 'b9c7',
-              note: '黑方也可先走左马，形成另一种出子次序。推演时可比较两边车路是否更顺。',
-            },
-          ],
-        ],
-      },
-      {
-        move: 'h9g7',
-        note: '黑方右马屏护中卒，进入屏风马方向。',
-      },
-      {
-        move: 'h0g2',
-        note: '红方右马跟进，准备出车和保护中炮。',
-      },
-      {
-        move: 'b9c7',
-        note: '黑方左马补齐双马，屏风马骨架成型。',
-      },
-      {
-        move: 'i0h0',
-        note: '红方右车明出，后续常围绕车路速度争先。',
-      },
-      {
-        move: 'i9h9',
-        note: '黑方也明右车，双方开始比较车炮马的协同。',
-      },
-      {
-        move: 'a0b0',
-        note: '红方左车横出，给后续过河、巡河或兑车留下选择。',
-      },
-      {
-        move: 'b7b4',
-        note: '黑炮前压，限制红方左翼展开。这里很适合继续分支推演。',
-      },
-    ],
-  },
-  {
-    format: 'xiangqi-study-v1',
-    id: 'pawn-opening-vs-central-cannon',
-    title: '仙人指路对卒底炮：短线观察',
-    summary: '从进七兵开始，展示对方卒底炮和双方马炮展开，适合练习把开局转换成可分析树。',
-    tags: ['开局布局', '仙人指路', '卒底炮', '分支'],
-    source: {
-      title: '广象网开局分类统计',
-      url: 'https://www.gdchess.com/xqopening/xqolist.asp',
-      note: '参考公开开局分类名称和统计入口整理。',
-    },
-    line: [
-      {
-        move: 'c3c4',
-        note: '红方进七兵，先试探黑方布局方向。',
-        variations: [
-          [
-            {
-              move: 'c9e7',
-              note: '黑方也可以先飞象稳住阵形，局面会转向较缓的对抗。',
-            },
-          ],
-        ],
-      },
-      {
-        move: 'b7e7',
-        note: '黑方卒底炮瞄中路，和红方仙人指路形成典型对抗。',
-      },
-      {
-        move: 'b0c2',
-        note: '红方左马正出，保护三路兵并准备出车。',
-      },
-      {
-        move: 'b9c7',
-        note: '黑方左马应出，继续加固中路和三路线。',
-      },
-      {
-        move: 'h2e2',
-        note: '红方补中炮，开局可能转入中炮结构。',
-      },
-      {
-        move: 'h9g7',
-        note: '黑方右马补出，形成较完整的防守骨架。',
-      },
-      {
-        move: 'i0h0',
-        note: '红车明出，准备根据黑方车路选择压制点。',
-      },
-    ],
-  },
+export function localize(text: LocalizedText, locale: Locale): string {
+  return locale === 'zh-CN' && text.zh ? text.zh : text.en
+}
+
+/** "17.Rd8#" → 33 (1-based ply), "16...Nxb8" → 32 */
+export function anchorPly(at: string): { ply: number; san: string } {
+  const m = /^(\d+)(\.\.\.|\.)(.+)$/.exec(at)
+  if (!m) throw new Error(`bad move anchor: ${at}`)
+  return { ply: (Number(m[1]) - 1) * 2 + (m[2] === '...' ? 2 : 1), san: m[3] }
+}
+
+/** SAN tokens → UCI, resolved by the move generator (throws on an illegal or ambiguous move). */
+export function sanLineToUci(san: readonly string[], fen = START_FEN): string[] {
+  let pos = fromFEN(fen)
+  return san.map((token) => {
+    const move = moveFromSAN(pos, token)
+    pos = applyMove(pos, move)
+    return moveToICCS(move)
+  })
+}
+
+export function classicMoves(game: ClassicGame): string[] {
+  return sanTokens(game.pgn)
+}
+
+export function classicTitle(game: ClassicGame, locale: Locale): string {
+  const players = `${localize(game.white, locale)} – ${localize(game.black, locale)}`
+  const colon = locale === 'zh-CN' ? '：' : ': '
+  return game.nickname ? `${localize(game.nickname, locale)}${colon}${players}` : players
+}
+
+function resultText(result: ClassicGame['result'], text: LibraryText): string {
+  return result === '1-0' ? text.resultWhite : result === '0-1' ? text.resultBlack : text.resultDraw
+}
+
+export function classicRecord(game: ClassicGame, locale: Locale): QipuRecord {
+  const text = libraryMessages[locale]
+  const notes = new Map(game.notes.map((note) => [anchorPly(note.at).ply, localize(note, locale)]))
+  const uci = sanLineToUci(classicMoves(game))
+  const comma = locale === 'zh-CN' ? '，' : ', '
+  const event = `${localize(game.event, locale)}${comma}${game.year}`
+  const rootNote = [
+    localize(game.summary, locale),
+    `${event} · ${game.result} (${resultText(game.result, text)})`,
+    game.scoreNote ? `${text.scoreNoteLabel}: ${localize(game.scoreNote, locale)}` : '',
+    `${text.sourcesLabel}: ${game.sources.join('; ')}`,
+  ].filter(Boolean).join('\n\n')
+  return {
+    format: 'chess-study-v1',
+    id: `${CLASSIC_PREFIX}${game.id}`,
+    title: `${classicTitle(game, locale)}${comma}${event}`,
+    summary: localize(game.summary, locale),
+    tags: [game.eco, String(game.year)],
+    note: rootNote,
+    line: uci.map((move, index) => ({ move, note: notes.get(index + 1) })),
+  }
+}
+
+function studyLine(moves: readonly StudyMove[], fen: string, locale: Locale): QipuMove[] {
+  let pos = fromFEN(fen)
+  return moves.map((entry) => {
+    const move = moveFromSAN(pos, entry.san)
+    pos = applyMove(pos, move)
+    const after = pos
+    return {
+      move: moveToICCS(move),
+      note: localize(entry, locale),
+      variations: entry.variations?.map((variation) => studyLine(variation, toFEN(after), locale)),
+    }
+  })
+}
+
+export function studyRecord(study: LibraryStudy, locale: Locale): QipuRecord {
+  return {
+    format: 'chess-study-v1',
+    id: `${STUDY_PREFIX}${study.id}`,
+    title: localize(study.title, locale),
+    summary: localize(study.summary, locale),
+    tags: [study.eco],
+    note: localize(study.summary, locale),
+    line: studyLine(study.line, START_FEN, locale),
+  }
+}
+
+export const libraryRecordIds: string[] = [
+  ...classicGames.map((game) => `${CLASSIC_PREFIX}${game.id}`),
+  ...libraryStudies.map((study) => `${STUDY_PREFIX}${study.id}`),
 ]
 
-export const publicQipuRecords: QipuRecord[] = [...new Map([
-  ...learningQipuRecords,
-  ...catalogQipuRecords,
-  ...courseExampleQipuRecords,
-  ...practiceQipuRecords,
-].map((qipu) => [qipu.id, qipu])).values()]
-
-export function getPublicQipu(id: string): QipuRecord | undefined {
-  return publicQipuRecords.find((qipu) => qipu.id === id)
+export function getPublicQipu(id: string, locale: Locale = 'en'): QipuRecord | undefined {
+  if (id.startsWith(CLASSIC_PREFIX)) {
+    const game = classicGames.find((g) => `${CLASSIC_PREFIX}${g.id}` === id)
+    return game && classicRecord(game, locale)
+  }
+  if (id.startsWith(STUDY_PREFIX)) {
+    const study = libraryStudies.find((s) => `${STUDY_PREFIX}${s.id}` === id)
+    return study && studyRecord(study, locale)
+  }
+  return courseExampleQipuRecords.find((record) => record.id === id)
 }
