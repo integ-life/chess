@@ -8,9 +8,11 @@ import { resultFromPosition } from '../chess/gameEnd'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import { requestEngineMove } from '../api/client'
 import type { EngineConfig } from '../api/client'
-import { saveGame as persistGame } from '../offline/repo'
+import { removeGame, saveGame as persistGame } from '../offline/repo'
 import { lineToVariationTree } from '../qipu/tree'
 import { gameComplete, gameStart } from '../analytics'
+import { botMove } from '../landing/bot'
+import { STORED_OFFLINE_BOT, STORED_PLAYER, storedBotName } from '../play/playLabels'
 
 export type PlayMode = 'hotseat' | 'ai'
 
@@ -18,10 +20,13 @@ export interface PlayConfig {
   mode: PlayMode
   aiLevel: number
   playerColor: Color
+  /** play the in-browser easy bot (landing/bot.ts) instead of the server engine, e.g. offline */
+  localBot?: boolean
 }
 
 export interface PlayStartOptions {
   initialFen?: string
+  /** default title, already in the user's language (play/playLabels.ts defaultGameTitle) */
   draftTitle?: string
 }
 
@@ -31,24 +36,42 @@ export interface Score {
   engine?: EngineConfig
 }
 
+/** Local games are auto-saved from the second half-move on, or at once when the player saves them. */
+export const AUTO_SAVE_MIN_PLIES = 2
+
+export function shouldPersistDraft(plies: number, named: boolean): boolean {
+  return named || plies >= AUTO_SAVE_MIN_PLIES
+}
+
+/** Delay before the offline bot answers, so its move does not land in the same frame as the player's. */
+const LOCAL_BOT_DELAY_MS = 350
+
 interface PlayState {
-  // positions[i] 是第 i 步之前的局面；最后一项为当前局面
+  // positions[i] is the position before move i; the last entry is the current position
   positions: Position[]
   moves: Move[]
   initialFen: string
+  /** id of this game's record in the library; every local game has one */
   draftGameId: string | null
   draftTitle: string
   draftCreatedAt: number | null
+  draftPublic: boolean
+  /** the player saved (named) the game explicitly: it stays saved even below AUTO_SAVE_MIN_PLIES */
+  draftNamed: boolean
+  /** the record currently exists in the library */
+  draftPersisted: boolean
   config: PlayConfig
   thinking: boolean
   engineError: string | null
-  // 引擎最近一次评估（红方视角）
+  // the engine's latest evaluation, from White's side
   lastScore: Score | null
-  // 换局计数器，用于丢弃过期的引擎响应
+  // game counter, used to drop stale engine replies
   gameId: number
   start: (config: PlayConfig, options?: PlayStartOptions) => void
   playUser: (m: Move) => void
   undo: () => void
+  /** Save (or rename / share) this game's single library record. Returns its id. */
+  saveDraft: (opts: { title: string; isPublic: boolean }) => Promise<string | null>
 }
 
 function initial(initialFen = START_FEN) {
@@ -56,59 +79,30 @@ function initial(initialFen = START_FEN) {
     positions: [fromFEN(initialFen)],
     moves: [] as Move[],
     initialFen,
-    draftGameId: null,
+    draftGameId: null as string | null,
     draftTitle: '',
-    draftCreatedAt: null,
+    draftCreatedAt: null as number | null,
+    draftPublic: false,
+    draftNamed: false,
+    draftPersisted: false,
     thinking: false,
-    engineError: null,
-    lastScore: null,
+    engineError: null as string | null,
+    lastScore: null as Score | null,
   }
 }
 
-function playersForConfig(config: PlayConfig) {
+export function playersForConfig(config: PlayConfig) {
   if (config.mode !== 'ai') {
-    return { redPlayer: '玩家', blackPlayer: '玩家' }
+    return { redPlayer: STORED_PLAYER, blackPlayer: STORED_PLAYER }
   }
-  const ai = `电脑(${config.aiLevel}级)`
+  const ai = config.localBot ? STORED_OFFLINE_BOT : storedBotName(config.aiLevel)
   return config.playerColor === 'r'
-    ? { redPlayer: '玩家', blackPlayer: ai }
-    : { redPlayer: ai, blackPlayer: '玩家' }
+    ? { redPlayer: STORED_PLAYER, blackPlayer: ai }
+    : { redPlayer: ai, blackPlayer: STORED_PLAYER }
 }
 
-function gameResultFromPosition(pos: Position): string {
-  // chess: stalemate is a draw, saved as 1/2-1/2
-  return resultFromPosition(pos)
-}
-
-function persistDraftPlay(
-  config: PlayConfig,
-  draftGameId: string | null,
-  draftTitle: string,
-  draftCreatedAt: number | null,
-  initialFen: string,
-  moves: Move[],
-  positions: Position[],
-) {
-  if (config.mode !== 'ai' || !draftGameId) return
-
-  const now = Date.now()
-  const last = positions[positions.length - 1]
-  const { redPlayer, blackPlayer } = playersForConfig(config)
-  const iccsMoves = moves.map(moveToICCS)
-  void persistGame({
-    id: draftGameId,
-    title: draftTitle || `对局 ${new Date(now).toLocaleDateString()}`,
-    redPlayer,
-    blackPlayer,
-    result: gameResultFromPosition(last),
-    initialFen,
-    moves: iccsMoves,
-    tree: lineToVariationTree(iccsMoves, initialFen, { nodeIdPrefix: draftGameId }),
-    source: 'play',
-    createdAt: draftCreatedAt ?? now,
-    updatedAt: now,
-    deleted: false,
-  })
+function offlineNow(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
 }
 
 // Family game_start / game_complete (analytics.ts → GTM), at most once each per local game (gameId).
@@ -144,86 +138,141 @@ export const usePlayStore = create<PlayState>((set, get) => {
     return config.mode === 'ai' && current().turn === opposite(config.playerColor)
   }
 
+  /** Write (or drop) this game's single library record to match the current line. */
+  async function syncDraft() {
+    const s = get()
+    const { config, draftGameId, draftCreatedAt, initialFen, moves, positions, draftNamed } = s
+    if (!draftGameId) return
+    if (!shouldPersistDraft(moves.length, draftNamed)) {
+      // undone back below the auto-save threshold: an abandoned stub is not worth a library row
+      if (s.draftPersisted) {
+        set({ draftPersisted: false })
+        await removeGame(draftGameId)
+      }
+      return
+    }
+    const now = Date.now()
+    const last = positions[positions.length - 1]
+    const { redPlayer, blackPlayer } = playersForConfig(config)
+    const iccsMoves = moves.map(moveToICCS)
+    set({ draftPersisted: true })
+    await persistGame({
+      id: draftGameId,
+      title: s.draftTitle || new Date(draftCreatedAt ?? now).toLocaleDateString(),
+      redPlayer,
+      blackPlayer,
+      result: resultFromPosition(last), // chess: stalemate is a draw, saved as 1/2-1/2
+      initialFen,
+      moves: iccsMoves,
+      tree: lineToVariationTree(iccsMoves, initialFen, { nodeIdPrefix: draftGameId }),
+      source: 'play',
+      isPublic: s.draftPublic,
+      createdAt: draftCreatedAt ?? now,
+      updatedAt: now,
+      deleted: false,
+    })
+  }
+
+  function applyBotMove(gameId: number, m: Move, score: Score | null) {
+    const nextPos = makeMove(current(), m)
+    set((s) => ({
+      positions: [...s.positions, nextPos],
+      moves: [...s.moves, m],
+      thinking: false,
+      lastScore: score,
+    }))
+    void syncDraft()
+    reportEnd(gameId, get().config, nextPos, get().moves.length)
+  }
+
+  async function localBotTurn(gameId: number) {
+    await new Promise((r) => setTimeout(r, LOCAL_BOT_DELAY_MS))
+    if (get().gameId !== gameId || !aiTurn()) return
+    const m = botMove(current())
+    if (!m) {
+      set({ thinking: false })
+      return
+    }
+    applyBotMove(gameId, m, null)
+  }
+
   async function maybeRequestAI() {
     if (!aiTurn() || gameStatus(current()) !== 'ongoing') return
-    const { gameId, config, draftGameId, draftTitle, draftCreatedAt, initialFen, positions, moves } = get()
+    const { gameId, config } = get()
     set({ thinking: true, engineError: null })
+    if (config.localBot) return localBotTurn(gameId)
     try {
       const res = await requestEngineMove(toFEN(current()), config.aiLevel)
-      if (get().gameId !== gameId) return // 已换局，丢弃
+      if (get().gameId !== gameId) return // a new game started: drop the reply
       const m = moveFromICCS(res.bestMove)
-      if (!isLegal(current(), m)) throw new Error(`引擎返回非法着法 ${res.bestMove}`)
-      const nextPos = makeMove(current(), m)
-      const nextMoves = [...moves, m]
-      const nextPositions = [...positions, nextPos]
-      set({
-        positions: nextPositions,
-        moves: nextMoves,
-        thinking: false,
-        lastScore: { cp: res.scoreCp, mate: res.scoreMate, engine: res.engine },
-      })
-      persistDraftPlay(config, draftGameId, draftTitle, draftCreatedAt, initialFen, nextMoves, nextPositions)
-      reportEnd(gameId, config, nextPos, nextMoves.length)
+      if (!isLegal(current(), m)) throw new Error(`illegal engine move ${res.bestMove}`)
+      applyBotMove(gameId, m, { cp: res.scoreCp, mate: res.scoreMate, engine: res.engine })
     } catch (err) {
       if (get().gameId !== gameId) return
+      if (offlineNow()) {
+        // the connection dropped mid-game: the offline bot finishes it
+        set((s) => ({ config: { ...s.config, localBot: true } }))
+        return localBotTurn(gameId)
+      }
       set({ thinking: false, engineError: err instanceof Error ? err.message : String(err) })
     }
   }
 
   return {
     ...initial(),
-    config: { mode: 'hotseat', aiLevel: 3, playerColor: 'r' },
+    config: { mode: 'ai', aiLevel: 3, playerColor: 'r' },
     gameId: 0,
     start: (config, options = {}) => {
       const now = Date.now()
       const initialFen = options.initialFen ?? START_FEN
-      const draftGameId = config.mode === 'ai' ? crypto.randomUUID() : null
-      const draftTitle =
-        config.mode === 'ai' ? (options.draftTitle ?? `对局 ${new Date(now).toLocaleDateString()}`) : ''
       set((s) => ({
         ...initial(initialFen),
         config,
         gameId: s.gameId + 1,
-        draftGameId,
-        draftTitle,
-        draftCreatedAt: draftGameId ? now : null,
+        draftGameId: crypto.randomUUID(),
+        draftTitle: options.draftTitle ?? '',
+        draftCreatedAt: now,
       }))
-      void maybeRequestAI() // 玩家执黑时引擎先走
+      void maybeRequestAI() // the engine moves first when the player has Black
     },
     playUser: (m) => {
-      const { thinking, config, moves, positions, draftGameId, draftTitle, draftCreatedAt, initialFen } = get()
+      const { thinking, config, moves, positions } = get()
       if (thinking) return
       const currentPos = positions[positions.length - 1]
       const nextPos = makeMove(currentPos, m)
       const nextMoves = [...moves, m]
-      const nextPositions = [...positions, nextPos]
       set({
-        positions: nextPositions,
+        positions: [...positions, nextPos],
         moves: nextMoves,
         engineError: null,
       })
-      persistDraftPlay(config, draftGameId, draftTitle, draftCreatedAt, initialFen, nextMoves, nextPositions)
+      void syncDraft()
       reportStart(get().gameId, config, moves.length)
       reportEnd(get().gameId, config, nextPos, nextMoves.length)
       void maybeRequestAI()
     },
     undo: () => {
-      const { thinking, config, moves, positions, draftGameId, draftTitle, draftCreatedAt, initialFen } = get()
+      const { thinking, config, moves, positions } = get()
       if (thinking || moves.length === 0) return
-      // 人机模式退回到玩家行棋前；双人退一步
+      // vs computer: back to before the player's last move; two players: one half-move
       let n = 1
       if (config.mode === 'ai') {
         n = current().turn === config.playerColor ? 2 : 1
       }
       n = Math.min(n, moves.length)
-      const nextMoves = moves.slice(0, moves.length - n)
-      const nextPositions = positions.slice(0, positions.length - n)
       set({
-        positions: nextPositions,
-        moves: nextMoves,
+        positions: positions.slice(0, positions.length - n),
+        moves: moves.slice(0, moves.length - n),
         lastScore: null,
       })
-      persistDraftPlay(config, draftGameId, draftTitle, draftCreatedAt, initialFen, nextMoves, nextPositions)
+      void syncDraft()
+    },
+    saveDraft: async ({ title, isPublic }) => {
+      const { draftGameId, draftTitle } = get()
+      if (!draftGameId) return null
+      set({ draftTitle: title.trim() || draftTitle, draftPublic: isPublic, draftNamed: true })
+      await syncDraft()
+      return draftGameId
     },
   }
 })

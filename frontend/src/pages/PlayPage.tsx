@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   cancelOnlineMatch,
@@ -13,8 +13,7 @@ import {
 import { listPublicGames } from '../api/client'
 import type { OnlineMatch } from '../api/client'
 import type { Game } from '../api/client'
-import { getExploration, saveExploration, saveGame as persistGame } from '../offline/repo'
-import { lineToVariationTree } from '../qipu/tree'
+import { getExploration, saveExploration } from '../offline/repo'
 import { listGames as listLocalGames } from '../offline/repo'
 import { syncNow, useSyncStore } from '../offline/syncQueue'
 import { fromFEN } from '../chess/fen'
@@ -34,26 +33,21 @@ import { useAuthStore } from '../auth'
 import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
 import { gameStatus } from '../chess/movegen'
-import { resolveGameEnd, resultFromPosition } from '../chess/gameEnd'
+import { resolveGameEnd } from '../chess/gameEnd'
 import { moveToDisplay } from '../chess/notation'
+import type { Move } from '../chess/types'
 import { useI18n } from '../i18n'
-import { playMessages, type PlayText } from '../playI18n'
+import { fillMessage, playMessages, type PlayText } from '../playI18n'
+import {
+  HISTORY_CATEGORIES, categoryLabel, defaultGameTitle, displayGameTitle, displayPlayerName, formatScore,
+  moveCountLabel, resultLabel, sideName,
+} from '../play/playLabels'
+import SaveGameSheet from '../play/SaveGameSheet'
 
 type PlayTab = 'game' | 'history'
 type HistoryScope = 'mine' | 'public'
 const TIME_OPTIONS = [3, 5, 10, 15, 30] as const
 const INCREMENT_OPTIONS = [5, 10, 15, 30, 60] as const
-const QIPU_CATEGORIES = ['开局', '中局', '残局', '战术题', '精选', '赛事实战', '社区棋谱'] as const
-
-function formatScore(score: { cp?: number; mate?: number } | null): string | null {
-  if (!score) return null
-  if (score.mate !== undefined && score.mate !== 0) {
-    return score.mate > 0 ? `红方 ${score.mate} 步杀` : `黑方 ${-score.mate} 步杀`
-  }
-  if (score.cp === undefined) return null
-  const v = score.cp / 100
-  return `${v > 0 ? '+' : ''}${v.toFixed(2)}`
-}
 
 function formatClock(ms: number): string {
   const safe = Math.max(0, Math.ceil(ms / 1000))
@@ -115,13 +109,13 @@ async function showGameNotification(title: string, options: NotificationOptions)
   }
 }
 
-async function notifyMatchReady(match: OnlineMatch) {
+async function notifyMatchReady(match: OnlineMatch, text: PlayText) {
+  const level = match.opponentType === 'bot' ? match.botLevel : null
   const opponent =
-    match.playerColor === 'r'
-      ? match.blackPlayer || '对手'
-      : match.redPlayer || (match.opponentType === 'bot' ? '电脑' : '对手')
-  await showGameNotification('象棋对局已匹配成功', {
-    body: `${opponent} 已就位，可以开始对战了。`,
+    displayPlayerName(match.playerColor === 'r' ? match.blackPlayer : match.redPlayer, text, level) ||
+    (match.opponentType === 'bot' ? text.computer : text.opponent)
+  await showGameNotification(text.matchReadyTitle, {
+    body: fillMessage(text.matchReadyBody, { opponent }),
     icon: '/app-icon-192.png',
     tag: `chess-match-${match.id}`,
   })
@@ -133,10 +127,10 @@ function matchWinnerColor(match: OnlineMatch): 'r' | 'b' | null {
   return null
 }
 
-async function notifyOpponentResigned(match: OnlineMatch) {
+async function notifyOpponentResigned(match: OnlineMatch, text: PlayText) {
   if (match.resultReason !== 'resign' || matchWinnerColor(match) !== match.playerColor) return
-  await showGameNotification('对手已认输', {
-    body: '这局在线对局已经结束，你获胜了。',
+  await showGameNotification(text.opponentResignedTitle, {
+    body: text.opponentResignedBody,
     icon: '/app-icon-192.png',
     tag: `chess-resign-${match.id}`,
   })
@@ -149,21 +143,40 @@ function OnlineClockBar({ match, text }: { match: OnlineMatch; text: PlayText })
     `flex min-w-0 flex-1 items-center justify-between rounded-md border px-3 py-2 ${
       active
         ? color === 'r'
-          ? 'border-red-300 bg-red-50 text-red-800'
-          : 'border-gray-400 bg-gray-200 text-gray-950'
+          ? 'border-amber-500 bg-amber-50 text-amber-950 ring-1 ring-amber-400'
+          : 'border-gray-700 bg-gray-800 text-white'
         : 'border-amber-200 bg-white text-gray-600'
     }`
 
   return (
     <div className="mb-2 flex gap-2 text-sm">
       <div className={clockClass(redActive, 'r')}>
-        <span className="truncate font-medium">{text.white}: {match.redPlayer || text.white}</span>
+        <span className="truncate font-medium">{text.white}: {sideName(match.redPlayer, 'r', text, match.playerColor === 'b' && match.opponentType === 'bot' ? match.botLevel : null)}</span>
         <span className="ml-2 shrink-0 font-mono text-lg font-bold">{formatClock(match.redTimeMs)}</span>
       </div>
       <div className={clockClass(blackActive, 'b')}>
-        <span className="truncate font-medium">{text.black}: {match.blackPlayer || '…'}</span>
+        <span className="truncate font-medium">{text.black}: {displayPlayerName(match.blackPlayer, text, match.playerColor === 'r' && match.opponentType === 'bot' ? match.botLevel : null) || '…'}</span>
         <span className="ml-2 shrink-0 font-mono text-lg font-bold">{formatClock(match.blackTimeMs)}</span>
       </div>
+    </div>
+  )
+}
+
+/** The bot's side of the board in a local game: its name, and a steady "thinking" pill (P2-12). */
+function BotStrip({ name, thinking, text }: { name: string; thinking: boolean; text: PlayText }) {
+  return (
+    <div className="mb-2 flex h-8 items-center justify-between gap-2 text-sm" data-testid="bot-strip">
+      <span className="truncate font-medium text-amber-950">{name}</span>
+      {thinking && (
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900" role="status">
+          <span className="inline-flex gap-0.5" aria-hidden="true">
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-amber-700 [animation-delay:-0.3s]" />
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-amber-700 [animation-delay:-0.15s]" />
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-amber-700" />
+          </span>
+          {text.engineThinking}
+        </span>
+      )}
     </div>
   )
 }
@@ -171,8 +184,10 @@ function OnlineClockBar({ match, text }: { match: OnlineMatch; text: PlayText })
 export default function PlayPage() {
   const { locale } = useI18n()
   const text = playMessages[locale]
-  const { positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, draftGameId } =
-    usePlayStore()
+  const {
+    positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, saveDraft,
+    draftGameId, draftTitle, draftPublic, draftPersisted, gameId: localGameId,
+  } = usePlayStore()
   const [draft, setDraft] = useState<PlayConfig>(config)
   const [branchError, setBranchError] = useState<string | null>(null)
   const [onlineMatch, setOnlineMatch] = useState<OnlineMatch | null>(null)
@@ -190,6 +205,10 @@ export default function PlayPage() {
   const [historyCategory, setHistoryCategory] = useState('')
   const [historyQuery, setHistoryQuery] = useState('')
   const [localGameStarted, setLocalGameStarted] = useState(false)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [savedGameId, setSavedGameId] = useState<string | null>(null)
+  const [confirmResign, setConfirmResign] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const online = useSyncStore((s) => s.online)
@@ -201,6 +220,8 @@ export default function PlayPage() {
   const onlineRequestSeq = useRef(0)
   const cancelPendingOnline = useRef(false)
   const attemptedResume = useRef(false)
+  const textRef = useRef(text)
+  textRef.current = text
 
   // Dev-only gate harness (design acceptance shots): ?lab=<fixture>&view=winner|loser|neutral
   const lab = import.meta.env.DEV ? labFixture(params.get('lab')) : null
@@ -250,14 +271,14 @@ export default function PlayPage() {
     if (!onlineMatch || onlineMatch.status !== 'active') return
     if (notifiedMatchId.current === onlineMatch.id) return
     notifiedMatchId.current = onlineMatch.id
-    void notifyMatchReady(onlineMatch)
+    void notifyMatchReady(onlineMatch, textRef.current)
   }, [onlineMatch])
 
   useEffect(() => {
     if (!onlineMatch || onlineMatch.status !== 'finished') return
     if (notifiedResignMatchId.current === onlineMatch.id) return
     notifiedResignMatchId.current = onlineMatch.id
-    void notifyOpponentResigned(onlineMatch)
+    void notifyOpponentResigned(onlineMatch, textRef.current)
   }, [onlineMatch])
 
   useEffect(() => {
@@ -281,16 +302,18 @@ export default function PlayPage() {
     }
   }, [onlineMatch])
 
+  const loadHistory = useCallback(async () => {
+    if (historyScope === 'mine') {
+      if (online) await syncNow()
+      return listLocalGames()
+    }
+    return listPublicGames({ category: historyCategory, q: historyQuery, sort: 'newest' })
+  }, [historyCategory, historyQuery, historyScope, online])
+
   useEffect(() => {
     if (tab !== 'history') return
     let cancelled = false
-    void (async () => {
-      if (historyScope === 'mine') {
-        if (online) await syncNow()
-        return listLocalGames()
-      }
-      return listPublicGames({ category: historyCategory, q: historyQuery, sort: 'newest' })
-    })()
+    void loadHistory()
       .then((rows) => {
         if (!cancelled) {
           setHistory(rows)
@@ -303,7 +326,7 @@ export default function PlayPage() {
     return () => {
       cancelled = true
     }
-  }, [historyCategory, historyQuery, historyScope, online, tab])
+  }, [loadHistory, tab])
 
   useEffect(() => {
     if (!roomCodeParam || onlineMatch) return
@@ -343,14 +366,14 @@ export default function PlayPage() {
   useEffect(() => {
     if (!continuationFen || !continuationTurn || startedContinuation.current === continuationKey) return
     startedContinuation.current = continuationKey
-    const nextDraft: PlayConfig = { ...config, mode: 'ai', playerColor: continuationTurn }
+    const nextDraft: PlayConfig = { ...config, mode: 'ai', playerColor: continuationTurn, localBot: !online }
     setDraft(nextDraft)
     setLocalGameStarted(true)
     start(nextDraft, {
       initialFen: continuationFen,
-      draftTitle: `推演续战 ${new Date().toLocaleDateString()}`,
+      draftTitle: defaultGameTitle({ kind: 'continued', mode: 'ai', aiLevel: nextDraft.aiLevel, at: Date.now(), locale }, textRef.current),
     })
-  }, [config, continuationFen, continuationKey, continuationTurn, start])
+  }, [config, continuationFen, continuationKey, continuationTurn, locale, online, start])
 
   useEffect(() => {
     if (!saveBranch || !continuationExploreId || !continuationNodeId || moves.length === 0) return
@@ -363,7 +386,7 @@ export default function PlayPage() {
       .then(async (exploration) => {
         if (!exploration || cancelled) return
         const result = appendLineToNode(exploration.tree as VariationTree, continuationNodeId, iccsMoves)
-        if (!result) throw new Error('原推演节点不存在，无法保存新分支')
+        if (!result) throw new Error(textRef.current.branchNodeMissing)
         if (!result.changed) return
         await saveExploration({
           ...exploration,
@@ -380,37 +403,32 @@ export default function PlayPage() {
     }
   }, [continuationExploreId, continuationNodeId, moves, saveBranch])
 
-  async function saveGame() {
-    const title = prompt('棋谱标题：', `对局 ${new Date().toLocaleDateString()}`)
-    if (title === null) return
-    const now = Date.now()
-    const result = resultFromPosition(positions[positions.length - 1]) // stalemate -> 1/2-1/2
-    const id = crypto.randomUUID()
-    const isPublic = confirm('是否公开这局棋谱到公共历史？\n选择“取消”会只保存到我的历史。')
-    const iccsMoves = moves.map(moveToICCS)
-    await persistGame({
-      id,
-      title,
-      redPlayer: config.mode === 'ai' && config.playerColor === 'b' ? `电脑(${config.aiLevel}级)` : '玩家',
-      blackPlayer: config.mode === 'ai' && config.playerColor === 'r' ? `电脑(${config.aiLevel}级)` : '玩家',
-      result,
-      initialFen,
-      moves: iccsMoves,
-      tree: lineToVariationTree(iccsMoves, initialFen, { nodeIdPrefix: id }),
-      source: 'play',
-      isPublic,
-      createdAt: now,
-      updatedAt: now,
-      deleted: false,
-    })
-    navigate(`/games/${id}`)
+  // a new game drops the "saved" note of the previous one
+  useEffect(() => {
+    setSavedGameId(null)
+    setSaveOpen(false)
+  }, [localGameId])
+
+  async function submitSave(opts: { title: string; isPublic: boolean }) {
+    const id = await saveDraft(opts)
+    setSaveOpen(false)
+    if (id) setSavedGameId(id)
   }
 
-  function startLocalGame() {
+  function startLocalGame(next: PlayConfig = draft) {
+    const cfg: PlayConfig = { ...next, localBot: next.mode === 'ai' && !online }
     setOnlineMatch(null)
     setOnlineError(null)
     setLocalGameStarted(true)
-    start(draft)
+    setSetupOpen(false)
+    setConfirmResign(false)
+    start(cfg, { draftTitle: defaultGameTitle({ mode: cfg.mode, aiLevel: cfg.aiLevel, localBot: cfg.localBot, at: Date.now(), locale }, text) })
+  }
+
+  /** A move on the start-position preview starts the game set up in the panel, with that move. */
+  function playFromPreview(m: Move) {
+    startLocalGame()
+    usePlayStore.getState().playUser(m)
   }
 
   async function matchOnline() {
@@ -525,8 +543,7 @@ export default function PlayPage() {
 
   async function resignOnline() {
     if (!onlineMatch) return
-    const ok = confirm('确定认输并结束这局吗？')
-    if (!ok) return
+    setConfirmResign(false)
     try {
       const next = await resignOnlineMatch(onlineMatch.id)
       setOnlineMatch(next)
@@ -562,25 +579,41 @@ export default function PlayPage() {
   const onlineGameOver = onlineMatch?.status === 'finished'
   const gameOver = onlineGameOver || status !== 'ongoing'
   const onlineSavedGameId = onlineMatch && user ? `${onlineMatch.id}-${user.id}` : null
-  const scoreText = formatScore(lastScore)
-  const engineText = lastScore?.engine
+  // the engine lines belong to the local game against the computer, not to an online match
+  const scoreText = onlineMatch ? null : formatScore(lastScore, text)
+  const engineText = !onlineMatch && lastScore?.engine
     ? `${lastScore.engine.name} / ${lastScore.engine.protocol.toUpperCase()}`
     : null
+  // the result card under the board is showing: no second headline / review button beside it (P2-3)
+  const resultCardShown = !!endView.copy && endView.moment.phase !== 'idle'
 
-  // 可走子的一方：双人 = 轮谁谁走；人机 = 仅玩家一方
+  // who may move: two players = the side to move; vs computer = the player's side only
   const onlineRunning = onlineMatch?.status === 'active'
   const onlineWaiting = matching || onlineMatch?.status === 'waiting'
-  const showBoard = localGameStarted || onlineRunning || onlineMatch?.status === 'finished'
+  const hasLocalGame = localGameStarted || localGameId > 0
+  // P1-6: before any game the Play tab still shows the board, at the start position
+  const preview = !onlineMatch && !hasLocalGame
   const onlineMyTurn = onlineRunning && onlineMatch.turn === onlineMatch.playerColor && !onlineMatch.botThinking
-  const moveColor = onlineMatch
-    ? onlineMyTurn
+  const moveColor = preview
+    ? draft.mode === 'hotseat' || draft.playerColor === 'r'
       ? pos.turn
       : undefined
-    : gameOver || thinking
-      ? undefined
-      : config.mode === 'hotseat'
+    : onlineMatch
+      ? onlineMyTurn
         ? pos.turn
-        : config.playerColor
+        : undefined
+      : gameOver || thinking
+        ? undefined
+        : config.mode === 'hotseat'
+          ? pos.turn
+          : config.playerColor
+  const flipped = preview
+    ? draft.mode === 'ai' && draft.playerColor === 'b'
+    : onlineMatch
+      ? onlineMatch.playerColor === 'b'
+      : config.mode === 'ai' && config.playerColor === 'b'
+  const botName = config.localBot ? text.offlineBot : fillMessage(text.computerLevel, { n: config.aiLevel })
+  const saveLabel = draftPersisted ? text.renameShare : text.saveGame
 
   const tabClass = (value: PlayTab) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${
@@ -592,32 +625,30 @@ export default function PlayPage() {
       historyScope === value ? 'bg-amber-700 text-white' : 'text-amber-900 hover:bg-amber-100'
     }`
 
-  const setupPanel = (
-    <div className="rounded-lg border border-amber-200 bg-white p-4">
-      <h2 className="mb-2 text-sm font-semibold text-amber-900">{text.newGame}</h2>
-      <div className="flex flex-col gap-3 text-sm">
-        <div className="flex gap-2">
-          {(['ai', 'hotseat'] as const).map((mode) => (
-            <button
-              key={mode}
-              className={`flex-1 rounded-md border px-2 py-1 ${
-                draft.mode === mode
-                  ? 'border-amber-700 bg-amber-700 text-white'
-                  : 'border-amber-300 text-amber-900 hover:bg-amber-100'
-              }`}
-              onClick={() => setDraft({ ...draft, mode })}
-            >
-              {mode === 'ai' ? text.vsComputer : text.twoPlayers}
-            </button>
-          ))}
-        </div>
-        {draft.mode === 'ai' && !online && (
-          <p className="rounded-md bg-gray-100 p-2 text-xs text-gray-500">
-            {text.offlineAiUnavailable}
-          </p>
-        )}
-        {draft.mode === 'ai' && (
-          <>
+  const setupBody = (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex gap-2">
+        {(['ai', 'hotseat'] as const).map((mode) => (
+          <button
+            key={mode}
+            className={`flex-1 rounded-md border px-2 py-1 ${
+              draft.mode === mode
+                ? 'border-amber-700 bg-amber-700 text-white'
+                : 'border-amber-300 text-amber-900 hover:bg-amber-100'
+            }`}
+            onClick={() => setDraft({ ...draft, mode })}
+            type="button"
+          >
+            {mode === 'ai' ? text.vsComputer : text.twoPlayers}
+          </button>
+        ))}
+      </div>
+      {draft.mode === 'ai' && !online && (
+        <p className="rounded-md bg-gray-100 p-2 text-xs text-gray-600">{text.offlineBotNote}</p>
+      )}
+      {draft.mode === 'ai' && (
+        <>
+          {online && (
             <label className="flex items-center gap-2">
               <span className="whitespace-nowrap text-gray-600">{text.difficulty} {draft.aiLevel}</span>
               <input
@@ -629,119 +660,151 @@ export default function PlayPage() {
                 className="w-full accent-amber-700"
               />
             </label>
-            <div className="flex items-center gap-2">
-              <span className="text-gray-600">{text.playAs}</span>
-              {(['r', 'b'] as const).map((c) => (
-                <button
-                  key={c}
-                  className={`rounded-md border px-3 py-1 ${
-                    draft.playerColor === c
-                      ? 'border-amber-700 bg-amber-700 text-white'
-                      : 'border-amber-300 text-amber-900 hover:bg-amber-100'
-                  }`}
-                  onClick={() => setDraft({ ...draft, playerColor: c })}
-                >
-                  {c === 'r' ? text.white : text.black}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <button
-          className="rounded-md bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800"
-          onClick={startLocalGame}
-        >
-          {text.start}
-        </button>
-        <button
-          className="rounded-md border border-amber-700 px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-          disabled={!online || matching}
-          onClick={() => void matchOnline()}
-          type="button"
-        >
-          {matching ? text.matching : text.onlineMatch}
-        </button>
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-2">
-          <div className="mb-2 grid grid-cols-2 gap-2 text-xs">
-            <label className="flex flex-col gap-1 text-gray-600">
-              {text.initialTime}
-              <select
-                className="rounded-md border border-amber-200 bg-white px-2 py-1 text-sm text-amber-950 outline-none focus:border-amber-600"
-                value={initialMinutes}
-                onChange={(event) => setInitialMinutes(Number(event.target.value))}
+          )}
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">{text.playAs}</span>
+            {(['r', 'b'] as const).map((c) => (
+              <button
+                key={c}
+                className={`rounded-md border px-3 py-1 ${
+                  draft.playerColor === c
+                    ? 'border-amber-700 bg-amber-700 text-white'
+                    : 'border-amber-300 text-amber-900 hover:bg-amber-100'
+                }`}
+                onClick={() => setDraft({ ...draft, playerColor: c })}
+                type="button"
               >
-                {TIME_OPTIONS.map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {minutes} {text.minutes}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-gray-600">
-              {text.increment}
-              <select
-                className="rounded-md border border-amber-200 bg-white px-2 py-1 text-sm text-amber-950 outline-none focus:border-amber-600"
-                value={incrementSeconds}
-                onChange={(event) => setIncrementSeconds(Number(event.target.value))}
-              >
-                {INCREMENT_OPTIONS.map((seconds) => (
-                  <option key={seconds} value={seconds}>
-                    +{seconds} {text.seconds}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {c === 'r' ? text.white : text.black}
+              </button>
+            ))}
           </div>
-          <div className="flex gap-2">
+        </>
+      )}
+      <button
+        className="rounded-md bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800"
+        onClick={() => startLocalGame()}
+        type="button"
+      >
+        {text.start}
+      </button>
+      {preview && moveColor && <p className="text-xs text-gray-500">{text.startHint}</p>}
+
+      {/* P1-15: clocks exist only online, so the time controls live in the online section */}
+      <section className="mt-1 border-t border-amber-100 pt-3" aria-label={text.playOnline}>
+        <h3 className="mb-2 text-sm font-semibold text-amber-900">{text.playOnline}</h3>
+        {!online ? (
+          <p className="rounded-md bg-gray-100 p-2 text-xs text-gray-600">{text.onlineNeedsConnection}</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2 text-xs" role="group" aria-label={text.timeControl}>
+              <label className="flex flex-col gap-1 text-gray-600">
+                {text.initialTime}
+                <select
+                  className="rounded-md border border-amber-200 bg-white px-2 py-1 text-sm text-amber-950 outline-none focus:border-amber-600"
+                  value={initialMinutes}
+                  onChange={(event) => setInitialMinutes(Number(event.target.value))}
+                >
+                  {TIME_OPTIONS.map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes} {text.minutes}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-gray-600">
+                {text.increment}
+                <select
+                  className="rounded-md border border-amber-200 bg-white px-2 py-1 text-sm text-amber-950 outline-none focus:border-amber-600"
+                  value={incrementSeconds}
+                  onChange={(event) => setIncrementSeconds(Number(event.target.value))}
+                >
+                  {INCREMENT_OPTIONS.map((seconds) => (
+                    <option key={seconds} value={seconds}>
+                      +{seconds} {text.seconds}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <button
-              className="flex-1 rounded-md bg-amber-800 px-3 py-1.5 font-medium text-white hover:bg-amber-900 disabled:opacity-50"
-              disabled={!online || matching}
+              className="rounded-md border border-amber-700 px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+              disabled={matching}
+              onClick={() => void matchOnline()}
+              type="button"
+            >
+              {matching ? text.matching : text.onlineMatch}
+            </button>
+            <p className="text-xs text-gray-500">{text.matchmakingHint}</p>
+            <button
+              className="rounded-md bg-amber-800 px-3 py-1.5 font-medium text-white hover:bg-amber-900 disabled:opacity-50"
+              disabled={matching}
               onClick={() => void createRoom()}
               type="button"
             >
               {text.createRoom}
             </button>
-            <button
-              className="rounded-md border border-amber-300 px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-              disabled={!online || matching || !roomCodeInput.trim()}
-              onClick={() => void joinRoom()}
-              type="button"
-            >
-              {text.join}
-            </button>
+            <div className="flex gap-2">
+              <input
+                aria-label={text.roomCodePlaceholder}
+                className="min-w-0 flex-1 rounded-md border border-amber-200 bg-white px-2 py-1.5 text-sm uppercase text-amber-950 outline-none focus:border-amber-600"
+                onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase())}
+                placeholder={text.roomCodePlaceholder}
+                value={roomCodeInput}
+              />
+              <button
+                className="rounded-md border border-amber-300 px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                disabled={matching || !roomCodeInput.trim()}
+                onClick={() => void joinRoom()}
+                type="button"
+              >
+                {text.join}
+              </button>
+            </div>
           </div>
-          <input
-            className="mt-2 w-full rounded-md border border-amber-200 bg-white px-2 py-1.5 text-sm uppercase text-amber-950 outline-none focus:border-amber-600"
-            onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase())}
-            placeholder={text.roomCodePlaceholder}
-            value={roomCodeInput}
-          />
-        </div>
-        <p className="text-xs text-gray-500">
-          {text.matchmakingHint}
-        </p>
-      </div>
+        )}
+      </section>
     </div>
+  )
+
+  // P1-6: during a game the setup collapses to one "New game" button under the moves
+  const setupPanel = preview || setupOpen ? (
+    <div className="rounded-lg border border-amber-200 bg-white p-4" data-testid="setup-panel">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-amber-900">{text.newGame}</h2>
+        {!preview && (
+          <button className="text-xs font-medium text-amber-800 hover:text-amber-950" onClick={() => setSetupOpen(false)} type="button">
+            {text.hideSetup}
+          </button>
+        )}
+      </div>
+      {setupBody}
+    </div>
+  ) : (
+    <button
+      aria-expanded={false}
+      className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-left text-sm font-semibold text-amber-900 hover:bg-amber-50"
+      data-testid="setup-toggle"
+      onClick={() => setSetupOpen(true)}
+      type="button"
+    >
+      {text.newGame} ▾
+    </button>
   )
 
   const waitingPanel = onlineWaiting ? (
     <div className="mx-auto max-w-xl rounded-lg border border-amber-200 bg-white p-6 text-center">
       <p className="animate-pulse text-base font-semibold text-amber-800">
-        {onlineMatch?.roomCode
-          ? '好友房已创建，等待好友加入...'
-          : matching
-            ? '正在连接在线对局...'
-            : '正在匹配真人，匹配不到会自动进入人机局...'}
+        {onlineMatch?.roomCode ? text.waitingRoom : matching ? text.connecting : text.waitingMatch}
       </p>
       {onlineMatch?.roomCode && (
         <div className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-gray-700">
-          <div className="font-medium text-amber-950">房间码：{onlineMatch.roomCode}</div>
+          <div className="font-medium text-amber-950">{fillMessage(text.roomCode, { code: onlineMatch.roomCode })}</div>
           <button
             className="mt-1 font-medium text-amber-800 hover:text-amber-950"
             onClick={() => void copyInviteLink()}
             type="button"
           >
-            {inviteCopied ? '已复制邀请链接' : '复制邀请链接'}
+            {inviteCopied ? text.inviteCopied : text.copyInvite}
           </button>
         </div>
       )}
@@ -751,27 +814,31 @@ export default function PlayPage() {
         onClick={() => void cancelOnlineWaiting()}
         type="button"
       >
-        {cancelingOnline ? '取消中...' : '取消'}
+        {cancelingOnline ? text.canceling : text.cancel}
       </button>
-      {onlineError && <p className="mt-3 text-sm text-red-600">在线对局错误：{onlineError}</p>}
+      {onlineError && <p className="mt-3 text-sm text-red-600">{fillMessage(text.onlineError, { error: onlineError })}</p>}
     </div>
   ) : null
+
+  const tabs = (
+    <div className="mb-4 flex items-center gap-2">
+      <button className={tabClass('game')} onClick={() => setTab('game')} type="button">
+        {text.game}
+      </button>
+      <button className={tabClass('history')} onClick={() => setTab('history')} type="button">
+        {text.history}
+      </button>
+    </div>
+  )
 
   if (tab === 'history') {
     return (
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center gap-2">
-          <button className={tabClass('game')} onClick={() => setTab('game')} type="button">
-            {text.game}
-          </button>
-          <button className={tabClass('history')} onClick={() => setTab('history')} type="button">
-            {text.history}
-          </button>
-        </div>
+        {tabs}
         <div className="rounded-lg border border-amber-200 bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-amber-950">对战历史</h2>
+              <h2 className="font-semibold text-amber-950">{text.historyTitle}</h2>
               <div className="mt-2 flex gap-1">
                 <button
                   className={historyScopeClass('mine')}
@@ -781,7 +848,7 @@ export default function PlayPage() {
                   }}
                   type="button"
                 >
-                  我的
+                  {text.mine}
                 </button>
                 <button
                   className={historyScopeClass('public')}
@@ -791,7 +858,7 @@ export default function PlayPage() {
                   }}
                   type="button"
                 >
-                  公共
+                  {text.publicScope}
                 </button>
               </div>
             </div>
@@ -799,23 +866,16 @@ export default function PlayPage() {
               className="rounded-md border border-amber-300 px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
               onClick={() => {
                 setHistory(null)
-                setTab('history')
-                void (async () => {
-                  if (historyScope === 'mine') {
-                    if (online) await syncNow()
-                    return listLocalGames()
-                  }
-                  return listPublicGames({ category: historyCategory, q: historyQuery, sort: 'newest' })
-                })().then(setHistory).catch((err) => setHistoryError(String(err)))
+                void loadHistory().then(setHistory).catch((err) => setHistoryError(String(err)))
               }}
               type="button"
             >
-              刷新
+              {text.refresh}
             </button>
           </div>
           {historyScope === 'public' && (
             <div className="mb-4 grid gap-2 rounded-xl bg-amber-50 p-3 shadow-[0_0_0_1px_rgba(120,53,15,0.08)] sm:grid-cols-[minmax(0,1fr)_9rem]">
-              <label className="sr-only" htmlFor="qipu-search">搜索公共棋谱</label>
+              <label className="sr-only" htmlFor="qipu-search">{text.searchPublic}</label>
               <input
                 id="qipu-search"
                 className="w-full rounded-lg border border-amber-200 px-3 text-sm outline-none"
@@ -823,11 +883,11 @@ export default function PlayPage() {
                   setHistory(null)
                   setHistoryQuery(event.target.value)
                 }}
-                placeholder="搜索棋手、赛事、开局…"
+                placeholder={text.searchPlaceholder}
                 type="search"
                 value={historyQuery}
               />
-              <label className="sr-only" htmlFor="qipu-category">棋谱分类</label>
+              <label className="sr-only" htmlFor="qipu-category">{text.categoryLabel}</label>
               <select
                 id="qipu-category"
                 className="w-full rounded-lg border border-amber-200 px-3 text-sm outline-none"
@@ -837,18 +897,16 @@ export default function PlayPage() {
                 }}
                 value={historyCategory}
               >
-                <option value="">全部分类</option>
-                {QIPU_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                <option value="">{text.allCategories}</option>
+                {HISTORY_CATEGORIES.map(([value, key]) => <option key={value} value={value}>{text[key]}</option>)}
               </select>
             </div>
           )}
-          {historyError && <p className="text-sm text-red-600">加载失败：{historyError}</p>}
-          {!history && !historyError && <p className="text-sm text-gray-500">加载中...</p>}
+          {historyError && <p className="text-sm text-red-600">{fillMessage(text.loadFailed, { error: historyError })}</p>}
+          {!history && !historyError && <p className="text-sm text-gray-500">{text.loading}</p>}
           {history?.length === 0 && (
             <p className="rounded-md bg-amber-50 p-6 text-center text-sm text-gray-500">
-              {historyScope === 'mine'
-                ? '还没有对战历史。完成一局或保存棋谱后会出现在这里。'
-                : '还没有公共棋谱。'}
+              {historyScope === 'mine' ? text.noHistoryMine : text.noHistoryPublic}
             </p>
           )}
           <ul className="flex flex-col gap-2">
@@ -861,14 +919,14 @@ export default function PlayPage() {
                   className="min-w-0 flex-1"
                   to={`/games/${game.id}${historyScope === 'public' ? '?public=1' : ''}`}
                 >
-                  <p className="truncate font-medium text-amber-950">{game.title || '未命名对局'}</p>
+                  <p className="truncate font-medium text-amber-950">{displayGameTitle(game.title, game.createdAt, locale, text)}</p>
                   <p className="mt-1 text-sm text-gray-600">
-                    {game.redPlayer || '红方'} vs {game.blackPlayer || '黑方'} · {game.moves.length} 着 ·{' '}
-                    {game.result === '*' ? '未完' : game.result}
+                    {sideName(game.redPlayer, 'r', text)} vs {sideName(game.blackPlayer, 'b', text)} · {moveCountLabel(game.moves.length, text)} ·{' '}
+                    {resultLabel(game.result, text)}
                   </p>
                   {historyScope === 'public' && (
                     <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                      {game.category && <span className="rounded-md bg-amber-100 px-2 py-1 font-medium text-amber-900">{game.category}</span>}
+                      {game.category && <span className="rounded-md bg-amber-100 px-2 py-1 font-medium text-amber-900">{categoryLabel(game.category, text)}</span>}
                       {game.opening && <span className="max-w-full truncate rounded-md bg-gray-100 px-2 py-1 text-gray-700">{game.opening}</span>}
                     </div>
                   )}
@@ -878,10 +936,10 @@ export default function PlayPage() {
                     className="flex min-h-10 items-center rounded-lg border border-amber-300 px-2 text-xs font-medium text-amber-900 hover:bg-amber-100"
                     to={`/games/${game.id}${historyScope === 'public' ? '?public=1' : ''}`}
                   >
-                    回顾 / 分析
+                    {text.reviewAnalyze}
                   </Link>
                   {historyScope === 'public' && game.sourceUrl && (
-                    <a className="flex min-h-10 items-center justify-center text-xs text-gray-500 hover:text-amber-900" href={game.sourceUrl} rel="noreferrer" target="_blank">来源</a>
+                    <a className="flex min-h-10 items-center justify-center text-xs text-gray-500 hover:text-amber-900" href={game.sourceUrl} rel="noreferrer" target="_blank">{text.source}</a>
                   )}
                 </div>
               </li>
@@ -892,45 +950,145 @@ export default function PlayPage() {
     )
   }
 
+  const statusPanel = (
+    <div className="rounded-lg border border-amber-200 bg-white p-4 text-sm" data-testid="status-panel">
+      {gameOver ? (
+        resultCardShown ? null : <p className="font-bold text-red-700">{endStatusLine(end, text)}</p>
+      ) : thinking || onlineMatch?.botThinking ? (
+        <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>
+      ) : (
+        <p className="font-medium">
+          {text.turn}{' '}
+          <span className={pos.turn === 'r' ? 'text-amber-900' : 'text-gray-800'}>
+            {pos.turn === 'r' ? text.white : text.black}
+          </span>{' '}
+          {text.toMove}
+        </p>
+      )}
+      {onlineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.onlineError, { error: onlineError })}</p>}
+      {engineText && <p className="mt-1 text-xs text-gray-500">{fillMessage(text.engineLabel, { name: engineText })}</p>}
+      {scoreText && <p className="mt-1 text-xs text-gray-500">{fillMessage(text.evalLabel, { score: scoreText })}</p>}
+      {engineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.engineError, { error: engineError })}</p>}
+      {saveBranch && !branchError && <p className="mt-1 text-xs text-gray-500">{text.branchSaving}</p>}
+      {branchError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.branchError, { error: branchError })}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {onlineMatch ? (
+          onlineMatch.status === 'finished' ? (
+            <>
+              <span className="rounded-md bg-amber-50 px-3 py-1 text-sm text-gray-600">{text.autoSaved}</span>
+              {onlineSavedGameId && !resultCardShown && (
+                <button
+                  className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
+                  onClick={() => navigate(`/games/${onlineSavedGameId}?remote=1`)}
+                  type="button"
+                >
+                  {text.reviewGame}
+                </button>
+              )}
+            </>
+          ) : confirmResign ? (
+            <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label={text.resignConfirm}>
+              <span className="font-medium text-red-800">{text.resignConfirm}</span>
+              <button
+                className="rounded-md bg-red-700 px-3 py-1 text-sm font-medium text-white hover:bg-red-800"
+                onClick={() => void resignOnline()}
+                type="button"
+              >
+                {text.resign}
+              </button>
+              <button
+                className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
+                onClick={() => setConfirmResign(false)}
+                type="button"
+              >
+                {text.keepPlaying}
+              </button>
+            </div>
+          ) : (
+            <button
+              className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+              onClick={() => setConfirmResign(true)}
+              type="button"
+            >
+              {text.resign}
+            </button>
+          )
+        ) : (
+          <>
+            <button
+              className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
+              onClick={undo}
+              disabled={moves.length === 0 || thinking}
+              type="button"
+            >
+              {text.undo}
+            </button>
+            <button
+              className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
+              onClick={() => setSaveOpen(true)}
+              disabled={moves.length === 0}
+              type="button"
+            >
+              {saveLabel}
+            </button>
+            {draftPersisted && !savedGameId && <span className="text-xs text-gray-500">{text.autoSaved}</span>}
+            {savedGameId && (
+              <Link className="text-xs font-medium text-amber-800 underline hover:text-amber-950" to={`/games/${savedGameId}`}>
+                {text.saved} · {text.reviewGame}
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+
+  const movesPanel = (
+    <div className="rounded-lg border border-amber-200 bg-white p-4">
+      <div className="moves-header">
+        <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
+        <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} alternatives={chipAlternatives} />
+      </div>
+      <MoveList moves={movesCN} exitPly={chip && !chipNameOnly ? trace?.firstExitPly ?? null : null} />
+    </div>
+  )
+
+  const top = onlineMatch
+    ? <OnlineClockBar match={onlineMatch} text={text} />
+    : !preview && config.mode === 'ai'
+      ? <BotStrip name={botName} thinking={thinking} text={text} />
+      : null
+
   return (
     <div>
-      <div className="mb-4 flex items-center gap-2">
-        <button className={tabClass('game')} onClick={() => setTab('game')} type="button">
-          {text.game}
-        </button>
-        <button className={tabClass('history')} onClick={() => setTab('history')} type="button">
-          {text.history}
-        </button>
-      </div>
+      {tabs}
       {onlineWaiting ? (
         waitingPanel
-      ) : !showBoard ? (
-        <div className="mx-auto max-w-xl">{setupPanel}</div>
       ) : (
       <div className="flex flex-col gap-6 lg:flex-row">
         <div className="w-full max-w-xl">
           <GameStage
             view={endView}
             text={text}
-            top={onlineMatch ? <OnlineClockBar match={onlineMatch} text={text} /> : null}
+            top={top}
             position={pos}
             lastMove={lastMove}
             moveColor={moveColor}
-            onMove={onlineMatch ? playOnline : playUser}
-            flipped={onlineMatch ? onlineMatch.playerColor === 'b' : config.mode === 'ai' && config.playerColor === 'b'}
+            onMove={preview ? playFromPreview : onlineMatch ? playOnline : playUser}
+            flipped={flipped}
             primary={
               onlineMatch
                 ? onlineSavedGameId && onlineMatch.status === 'finished'
                   ? { label: text.reviewGame, onClick: () => navigate(`/games/${onlineSavedGameId}?remote=1`) }
                   : null
-                : config.mode === 'ai' && draftGameId
+                : draftPersisted && draftGameId
                   ? { label: text.reviewGame, onClick: () => navigate(`/games/${draftGameId}`) }
-                  : { label: text.saveGame, onClick: () => void saveGame() }
+                  : { label: text.saveGame, onClick: () => setSaveOpen(true) }
             }
             secondary={{
               label: text.newGame,
               onClick: () => {
-                if (!onlineMatch) { start(config); return }
+                if (!onlineMatch) { startLocalGame(config); return }
                 // leave the finished room: drop ?room= too, or the join effect would re-join it at once
                 setOnlineMatch(null)
                 if (roomCodeParam) navigate('/play', { replace: true })
@@ -940,95 +1098,27 @@ export default function PlayPage() {
         </div>
 
         <div className="flex w-full flex-col gap-4 lg:w-72">
-        {!onlineMatch && setupPanel}
-
-        {/* 对局状态 */}
-        <div className="rounded-lg border border-amber-200 bg-white p-4 text-sm">
-          {onlineMatch?.status === 'waiting' ? (
-            <p className="animate-pulse font-medium text-amber-700">
-              {onlineMatch.roomCode
-                ? '好友房已创建，等待好友加入...'
-                : '正在匹配真人，匹配不到会自动进入人机局...'}
-            </p>
-          ) : gameOver ? (
-            // the result card under the board already says it: no second headline while it is shown
-            endView.copy && endView.moment.phase !== 'idle' ? null : <p className="font-bold text-red-700">{endStatusLine(end, text)}</p>
-          ) : thinking || onlineMatch?.botThinking ? (
-            <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>
+          {preview ? (
+            setupPanel
           ) : (
-            <p className="font-medium">
-              {text.turn}{' '}
-              <span className={pos.turn === 'r' ? 'text-red-700' : 'text-gray-800'}>
-                {pos.turn === 'r' ? text.white : text.black}
-              </span>{' '}
-              {text.toMove}
-            </p>
+            <>
+              {statusPanel}
+              {movesPanel}
+              {!onlineMatch && setupPanel}
+            </>
           )}
-          {onlineError && <p className="mt-1 text-xs text-red-600">在线对局错误：{onlineError}</p>}
-          {engineText && <p className="mt-1 text-xs text-gray-500">引擎：{engineText}</p>}
-          {scoreText && <p className="mt-1 text-xs text-gray-500">引擎评估（红方视角）：{scoreText}</p>}
-          {engineError && <p className="mt-1 text-xs text-red-600">引擎错误：{engineError}</p>}
-          {saveBranch && !branchError && (
-            <p className="mt-1 text-xs text-gray-500">新增走法会保存为推演分支</p>
-          )}
-          {branchError && <p className="mt-1 text-xs text-red-600">分支保存失败：{branchError}</p>}
-          <div className="mt-2 flex gap-2">
-            {onlineMatch ? (
-              onlineMatch.status === 'finished' ? (
-                <>
-                  <span className="rounded-md bg-amber-50 px-3 py-1 text-sm text-gray-600">
-                    已自动保存
-                  </span>
-                  {onlineSavedGameId && (
-                    <button
-                      className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100"
-                      onClick={() => navigate(`/games/${onlineSavedGameId}?remote=1`)}
-                      type="button"
-                    >
-                      {text.reviewGame}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <button
-                  className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
-                  onClick={() => void resignOnline()}
-                >
-                  {text.resign}
-                </button>
-              )
-            ) : (
-              <>
-                <button
-                  className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
-                  onClick={undo}
-                  disabled={moves.length === 0 || thinking}
-                >
-                  {text.undo}
-                </button>
-                <button
-                  className="rounded-md border border-amber-300 px-3 py-1 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
-                  onClick={() => void saveGame()}
-                  disabled={moves.length === 0 || thinking}
-                >
-                  {text.saveGame}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* 着法 */}
-        <div className="rounded-lg border border-amber-200 bg-white p-4">
-          <div className="moves-header">
-            <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
-            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} alternatives={chipAlternatives} />
-          </div>
-          <MoveList moves={movesCN} exitPly={chip && !chipNameOnly ? trace?.firstExitPly ?? null : null} />
-        </div>
         </div>
       </div>
       )}
+      <SaveGameSheet
+        open={saveOpen}
+        text={text}
+        heading={saveLabel}
+        initialTitle={draftTitle}
+        initialPublic={draftPublic}
+        onCancel={() => setSaveOpen(false)}
+        onSave={submitSave}
+      />
     </div>
   )
 }
