@@ -28,8 +28,9 @@ import { useAuthStore } from '../auth'
 import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
 import { gameStatus } from '../chess/movegen'
+import { resolveGameEnd, resultFromPosition, type GameEnd } from '../chess/gameEnd'
+import type { Position } from '../chess/types'
 import { moveToChinese } from '../chess/notation'
-import { opposite } from '../chess/types'
 import { useI18n } from '../i18n'
 import { playMessages } from '../playI18n'
 
@@ -128,18 +129,26 @@ function matchWinnerColor(match: OnlineMatch): 'r' | 'b' | null {
   return null
 }
 
-function onlineResultText(match: OnlineMatch, localStatus: ReturnType<typeof gameStatus>, fallbackWinner: string) {
-  const winner = matchWinnerColor(match)
-  const winnerText = winner ? `${COLOR_NAME[winner]}胜` : `${fallbackWinner}胜`
-  if (match.resultReason === 'resign') {
-    if (winner && match.playerColor === winner) return '对手已认输，你获胜'
-    if (winner && match.playerColor && match.playerColor !== winner) return '你已认输，对手获胜'
-    return `${winnerText}（认输）`
+// Interim text until the UI round moves these strings into playI18n. The kind comes from
+// resolveGameEnd: 将死 only for a real local checkmate, stalemate is a draw, unknown is "对局结束".
+function endText(end: GameEnd | null): string {
+  if (!end) return '对局结束'
+  const winnerText = end.winner ? `${COLOR_NAME[end.winner]}胜` : ''
+  switch (end.kind) {
+    case 'checkmate': return `${winnerText}（将死）`
+    case 'stalemate': return '逼和，平局'
+    case 'resign':
+      if (end.viewer === 'winner') return '对手已认输，你获胜'
+      if (end.viewer === 'loser') return '你已认输，对手获胜'
+      return end.winner ? `${winnerText}（认输）` : '对局结束'
+    case 'timeout': return end.winner ? `${winnerText}（超时）` : '对局结束'
+    case 'draw-agreement': return '双方同意和棋'
+    default: return '对局结束'
   }
-  if (match.resultReason === 'timeout') return `${winnerText}（超时）`
-  if (match.resultReason === 'checkmate') return `${winnerText}（将死）`
-  if (match.resultReason === 'stalemate') return `${winnerText}（困毙）`
-  return `${winnerText}（${localStatus === 'checkmate' ? '将死' : '困毙'}）`
+}
+
+function onlineResultText(match: OnlineMatch, finalPos: Position, finalPly: number) {
+  return endText(resolveGameEnd(gameStatus(finalPos), finalPos.turn, finalPly, null, match, match.playerColor || null))
 }
 
 async function notifyOpponentResigned(match: OnlineMatch) {
@@ -179,18 +188,18 @@ function OnlineClockBar({ match }: { match: OnlineMatch }) {
 
 function OnlineGameResultOverlay({
   match,
-  status,
-  winner,
+  finalPos,
+  finalPly,
 }: {
   match: OnlineMatch
-  status: ReturnType<typeof gameStatus>
-  winner: string
+  finalPos: Position
+  finalPly: number
 }) {
   if (match.status !== 'finished') return null
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <div className="max-w-[80%] rounded-lg border border-amber-300 bg-white/95 px-5 py-4 text-center shadow-lg">
-        <div className="text-lg font-bold text-amber-950">{onlineResultText(match, status, winner)}</div>
+        <div className="text-lg font-bold text-amber-950">{onlineResultText(match, finalPos, finalPly)}</div>
         {match.resultReason === 'resign' && (
           <div className="mt-1 text-sm text-gray-600">对局已结束</div>
         )}
@@ -400,9 +409,7 @@ export default function PlayPage() {
     const title = prompt('棋谱标题：', `对局 ${new Date().toLocaleDateString()}`)
     if (title === null) return
     const now = Date.now()
-    const status = gameStatus(positions[positions.length - 1])
-    const result =
-      status === 'ongoing' ? '*' : positions[positions.length - 1].turn === 'b' ? '1-0' : '0-1'
+    const result = resultFromPosition(positions[positions.length - 1]) // stalemate -> 1/2-1/2
     const id = crypto.randomUUID()
     const isPublic = confirm('是否公开这局棋谱到公共历史？\n选择“取消”会只保存到我的历史。')
     const iccsMoves = moves.map(moveToICCS)
@@ -565,7 +572,6 @@ export default function PlayPage() {
 
   const onlineGameOver = onlineMatch?.status === 'finished'
   const gameOver = onlineGameOver || status !== 'ongoing'
-  const winner = COLOR_NAME[opposite(pos.turn)]
   const onlineSavedGameId = onlineMatch && user ? `${onlineMatch.id}-${user.id}` : null
   const scoreText = formatScore(lastScore)
   const engineText = lastScore?.engine
@@ -924,7 +930,7 @@ export default function PlayPage() {
               flipped={onlineMatch ? onlineMatch.playerColor === 'b' : config.mode === 'ai' && config.playerColor === 'b'}
             />
             {onlineMatch && (
-              <OnlineGameResultOverlay match={onlineMatch} status={status} winner={winner} />
+              <OnlineGameResultOverlay match={onlineMatch} finalPos={pos} finalPly={displayMoves.length} />
             )}
           </div>
         </div>
@@ -943,8 +949,8 @@ export default function PlayPage() {
           ) : gameOver ? (
             <p className="font-bold text-red-700">
               {onlineMatch
-                ? onlineResultText(onlineMatch, status, winner)
-                : `${winner}胜（${status === 'checkmate' ? '将死' : '困毙'}）`}
+                ? onlineResultText(onlineMatch, pos, displayMoves.length)
+                : endText(resolveGameEnd(status, pos.turn, displayMoves.length, lastMove, null, config.mode === 'ai' ? config.playerColor : null))}
             </p>
           ) : thinking || onlineMatch?.botThinking ? (
             <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>

@@ -4,6 +4,7 @@ import { opposite } from '../chess/types'
 import { START_FEN, fromFEN, toFEN } from '../chess/fen'
 import { isLegal, makeMove } from '../chess/position'
 import { gameStatus } from '../chess/movegen'
+import { resultFromPosition } from '../chess/gameEnd'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import { requestEngineMove } from '../api/client'
 import type { EngineConfig } from '../api/client'
@@ -75,9 +76,8 @@ function playersForConfig(config: PlayConfig) {
 }
 
 function gameResultFromPosition(pos: Position): string {
-  const status = gameStatus(pos)
-  if (status === 'ongoing') return '*'
-  return pos.turn === 'b' ? '1-0' : '0-1'
+  // chess: stalemate is a draw, saved as 1/2-1/2
+  return resultFromPosition(pos)
 }
 
 function persistDraftPlay(

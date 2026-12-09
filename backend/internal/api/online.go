@@ -539,14 +539,22 @@ func (hub *onlineHub) applyMoveLocked(m *onlineMatch, move chess.Move, s *Server
 		if m.RoomCode != "" {
 			delete(hub.rooms, m.RoomCode)
 		}
-		if m.Position.Turn == chess.Black {
-			m.Result = "1-0"
-		} else {
-			m.Result = "0-1"
-		}
+		m.Result = boardEndResult(m.ResultReason, m.Position.Turn)
 	}
 	hub.persistMatchLocked(m, s)
 	hub.persistOnlineStateLocked(m, s)
+}
+
+// boardEndResult is the PGN result of a game that ended on the board. In chess a stalemate is a
+// draw; a checkmate is a win for the side that is not to move.
+func boardEndResult(reason string, toMove chess.Color) string {
+	if reason == "stalemate" {
+		return "1/2-1/2"
+	}
+	if toMove == chess.Black {
+		return "1-0"
+	}
+	return "0-1"
 }
 
 func (hub *onlineHub) persistMatchLocked(m *onlineMatch, s *Server) {

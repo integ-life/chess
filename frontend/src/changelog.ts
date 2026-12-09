@@ -14,6 +14,7 @@ export const appBuild = {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: "2026.12.09-stalemate-draw", date: "2026-12-09", title: "Stalemate is a draw", changes: ["Stalemate now shows and saves as a draw (1/2-1/2) in bot, friend and online games instead of a win; online stalemates are also recorded as draws on the server.", "\"Checkmate\" appears only when the final position really is checkmate; a finished game with an unrecognized end reason shows \"Game over\"."] },
   { version: "2026.12.06-family-061", date: "2026-12-06", title: "Family navigation", changes: ["Remove the retired Context app from the shared product switcher (now 12 products)."] },
   { version: "2026.12.02-public-pages", date: "2026-12-02", title: "Public puzzles and guest board", changes: ["Visitors without an account can solve five mate-in-one puzzles on the front page and play a full game at /play/ against an easy bot or with a friend on one screen.", "The front page and /play/ now have their own readable text, titles and descriptions; signing in still opens the full app."] },
   { version: "2026.10.16-family-060", date: "2026-10-16", title: "Family navigation", changes: ["Show the product wordmark and all 13 products in the shared switcher."] },
