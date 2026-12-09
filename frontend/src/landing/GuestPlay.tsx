@@ -11,6 +11,7 @@ import { botMove } from './bot'
 import { cancelDeviceSearch, deviceMove, preloadEngine } from '../engine/localEngine'
 import { EngineCancelled } from '../engine/uci'
 import { EngineLicence, EngineLoadingNote, OnDeviceBadge } from '../engine/EngineUi'
+import { engineMessages } from '../engine/engineI18n'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import { isLegal } from '../chess/position'
 import { EndBoardOverlays, EndCards } from '../components/GameStage'
@@ -223,6 +224,9 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
       {createPortal(
         <>
           <p className={`pub-turn${result ? ' is-result' : ''}`} aria-live="polite">{turnLine}</p>
+          {mode === 'bot' && easyFallback && (
+            <p className="pub-engine" data-testid="engine-note" style={{ margin: '0.25rem 0', fontSize: '0.8rem', opacity: 0.8 }}>{engineMessages[locale].fallbackGuest}</p>
+          )}
           {mode === 'bot' && !easyFallback && (
             <p className="pub-engine" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', margin: '0.25rem 0' }}>
               <OnDeviceBadge locale={locale} />

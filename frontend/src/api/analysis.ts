@@ -66,6 +66,7 @@ export function useAnalysis(fen: string | null): AnalysisState {
       return
     }
     setState({ ...idle, pending: true })
+    let disposed = false
     let deviceStarted = false
     let gotServerLine = false
     let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -76,11 +77,12 @@ export function useAnalysis(fen: string | null): AnalysisState {
       controller?.abort()
       setState({ ...idle, pending: true, onDevice: true, engine: DEVICE_ENGINE })
       deviceAnalyze(fen, (info) => {
+        if (disposed) return // the position changed while the engine was loading / searching
         setState({ depth: info.depth, scoreCp: info.scoreCp, scoreMate: info.scoreMate, pv: info.pv, engine: DEVICE_ENGINE, pending: true, error: false, onDevice: true })
       }, DEVICE_ANALYSIS_MS)
-        .then(() => setState((current) => ({ ...current, pending: false })))
+        .then(() => { if (!disposed) setState((current) => ({ ...current, pending: false })) })
         .catch((err) => {
-          if (err instanceof EngineCancelled) return
+          if (disposed || err instanceof EngineCancelled) return
           setState((current) => ({ ...current, pending: false, error: current.depth === 0 }))
         })
     }
@@ -144,6 +146,7 @@ export function useAnalysis(fen: string | null): AnalysisState {
       })()
     }, 300)
     return () => {
+      disposed = true
       clearTimeout(timer)
       clearTimeout(slowTimer)
       abortRef.current?.abort()

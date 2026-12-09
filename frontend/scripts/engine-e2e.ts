@@ -9,9 +9,12 @@
 //   1. a full practice game vs level 10 (random legal mover as White) with ZERO engine API requests;
 //      think times and main-thread rAF gaps while the engine thinks;
 //   2. offline after the first visit: a fresh page, network off, start a game, the engine still answers;
-//   3. the guest board at /play/ (signed out): replies from the on-device engine, also offline;
+//   2b. Analysis offline runs on the device;
+//   3. the guest board at /play/ (signed out): replies from the on-device engine, also offline after one visit;
 //   4. positive control: with the engine files blocked, the server engine plays and IS counted;
-//   5. think time per level with 4x CPU throttling (a mid phone).
+//      the guest board falls back to the easy bot with a note; a slow download shows progress;
+//   5. think time per level on this machine, and a mid-phone estimate from node counts (CDP CPU throttling
+//      does not reach Web Workers; the main-thread frame check in 1 runs under 4x throttling).
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -46,6 +49,8 @@ function check(ok: boolean, what: string) {
 
 // ---------- server: dist + /api stubs ----------
 const counts = { engine: 0, api: 0 }
+/** serve the engine's .wasm slowly (about 3 s), to see the loading progress */
+let slowWasm = false
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' }
 function serveFile(res: http.ServerResponse, file: string, status = 200) {
   res.writeHead(status, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' })
@@ -83,6 +88,20 @@ const server = http.createServer((req, res) => {
     return res.end()
   }
   const file = path.join(DIST, p.endsWith('/') ? `${p}index.html` : p)
+  if (slowWasm && p.endsWith('.wasm') && fs.existsSync(file)) {
+    const data = fs.readFileSync(file)
+    res.writeHead(200, { 'Content-Type': 'application/wasm', 'Content-Length': String(data.length), 'Cache-Control': 'no-store' })
+    const parts = 30
+    let i = 0
+    const timer = setInterval(() => {
+      res.write(data.subarray(Math.floor((i * data.length) / parts), Math.floor(((i + 1) * data.length) / parts)))
+      if (++i >= parts) {
+        clearInterval(timer)
+        res.end()
+      }
+    }, 100)
+    return
+  }
   if (file.startsWith(DIST) && fs.existsSync(file) && fs.statSync(file).isFile()) return serveFile(res, file)
   return serveFile(res, path.join(DIST, '404.html'), 404)
 })
@@ -315,6 +334,17 @@ try {
     })
     check(clickMs < 150, `a tap during engine thinking is handled and painted in ${clickMs.toFixed(0)} ms`)
     await page.screenshot({ path: `${OUT}/practice-tap-while-thinking-desktop.png` })
+
+    // the same with the main thread throttled 4x (the worker is not throttled by CDP): frames stay smooth
+    await page.getByRole('button', { name: 'Game', exact: true }).first().click()
+    const cdp = await ctx.newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await page.evaluate(() => { const w = window as unknown as { __sf: { go: number[]; best: number[] } }; w.__sf.go.length = 0; w.__sf.best.length = 0 })
+    await startPractice(page, 10)
+    await playLine(page, 4)
+    const slow = await thinkStats(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    check(slow.n > 0 && slow.maxGapThinking < 250, `4x CPU throttle on the page: max frame gap while thinking ${slow.maxGapThinking.toFixed(0)} ms (${slow.n} searches)`)
     await ctx.close()
   }
 
@@ -348,6 +378,17 @@ try {
     check(positions.length >= 10 || lineStatus(positions) !== 'ongoing', `offline: a fresh page plays a game vs the on-device engine (${positions.length - 1} plies)`)
     check(await p2.getByTestId('engine-note').count() === 0, 'offline: no fallback note (the device engine played)')
     check(counts.api - before.api === 0, `offline: no request reached the server (${counts.api - before.api})`)
+
+    // Analysis offline: the on-device engine analyses
+    await p2.getByRole('link', { name: 'Analysis', exact: true }).first().click()
+    await p2.waitForTimeout(2000)
+    await p2.screenshot({ path: `${OUT}/offline-explore-phone.png`, fullPage: true })
+    await p2.getByLabel('Engine analysis').first().check({ timeout: 10000 })
+    await p2.getByTestId('on-device-badge').first().waitFor({ timeout: 20000 })
+    await p2.waitForTimeout(2500)
+    const status = await p2.locator('[data-engine-status]').first().textContent()
+    await p2.screenshot({ path: `${OUT}/offline-analysis-phone.png` })
+    check(/\d/.test(status ?? ''), `offline Analysis: the on-device engine analyses (${(status ?? '').trim().slice(0, 80)})`)
     await ctx.close()
   }
 
@@ -355,9 +396,9 @@ try {
   {
     const ctx = await newContext(browser, { signedIn: false, phone: true })
     const page = await ctx.newPage()
-    await page.goto(`${BASE}/play/`)
+    await page.goto(`${BASE}/play/`) // one visit, not controlled by the worker yet
     await swReady(page)
-    await page.reload() // controlled navigation: /play/ is now in the runtime cache
+    await page.waitForTimeout(1500) // main.tsx warms the /play/ cache once the worker is ready
     await page.locator('svg[role=grid]').first().waitFor()
     const before = { ...counts }
     const positions = await playLine(page, 10)
@@ -369,11 +410,14 @@ try {
     const cmds = await page.evaluate(() => (window as unknown as { __sf: { cmds: string[] } }).__sf.cmds.filter((c) => c.startsWith('go')))
     check(cmds.length > 0 && cmds.every((c: string) => c === 'go depth 2 movetime 300'), `guest /play/ plays level 2 (${cmds[0]})`)
     await ctx.setOffline(true)
-    await page.reload()
-    await page.locator('svg[role=grid]').first().waitFor({ timeout: 15000 })
-    const off = await playLine(page, 5)
-    await page.screenshot({ path: `${OUT}/guest-offline-phone.png` })
-    check(off.length >= 6, `guest /play/ offline after a reload: the on-device engine answers (${off.length - 1} plies)`)
+    const offPage = await ctx.newPage()
+    await page.close()
+    await offPage.goto(`${BASE}/play/`)
+    await offPage.locator('svg[role=grid]').first().waitFor({ timeout: 15000 })
+    check(await offPage.getByRole('button', { name: 'Two players' }).count() > 0, 'guest /play/ offline after a single visit: the guest board (not the home page) opens')
+    const off = await playLine(offPage, 5)
+    await offPage.screenshot({ path: `${OUT}/guest-offline-phone.png` })
+    check(off.length >= 6, `guest /play/ offline: the on-device engine answers (${off.length - 1} plies)`)
     await ctx.close()
   }
 
@@ -393,6 +437,42 @@ try {
     await ctx.close()
   }
 
+  // ---------- 4b. guest board with the engine blocked: the easy bot plays, with a note ----------
+  {
+    const ctx = await newContext(browser, { signedIn: false, phone: true, sw: 'block' })
+    await ctx.route('**/stockfish/**', (route: any) => route.abort())
+    const page = await ctx.newPage()
+    await page.goto(`${BASE}/play/`)
+    await page.locator('svg[role=grid]').first().waitFor()
+    const before = { ...counts }
+    const line = await playLine(page, 3)
+    await page.screenshot({ path: `${OUT}/guest-fallback-easy-phone.png` })
+    check(line.length >= 4, `guest fallback: the easy bot answers (${line.length - 1} plies)`)
+    check(await page.getByTestId('engine-note').count() === 1, 'guest fallback: the note is shown')
+    check(counts.engine - before.engine === 0, 'guest fallback: no server engine (it needs an account)')
+    await ctx.close()
+  }
+
+  // ---------- 4c. slow first download: progress shows after 1 s ----------
+  {
+    slowWasm = true
+    const ctx = await newContext(browser, { signedIn: false, phone: true, sw: 'block' })
+    const page = await ctx.newPage()
+    await page.goto(`${BASE}/play/`)
+    await page.locator('svg[role=grid]').first().waitFor()
+    await playMove(page, { from: 12, to: 28 }) // e2e4
+    const note = page.getByTestId('engine-loading')
+    await note.waitFor({ timeout: 5000 })
+    await page.waitForTimeout(600)
+    const text = (await note.textContent()) ?? ''
+    await page.screenshot({ path: `${OUT}/engine-loading-phone.png` })
+    check(/\d+\s?%/.test(text), `slow download: "${text.trim()}" is shown while the engine loads`)
+    const reply = await waitReply(page, applyMove(fromFEN(START_FEN), { from: 12, to: 28 }), 20000)
+    check(!!reply, 'slow download: the reply comes once the engine has loaded')
+    slowWasm = false
+    await ctx.close()
+  }
+
   // ---------- 5. think time per level, unthrottled and with 4x CPU throttling ----------
   {
     const ctx = await newContext(browser, { signedIn: false })
@@ -409,7 +489,7 @@ try {
       return { level: s.level, setup: levelOptions(s), go: goCommand(s) }
     })
     const cdp = await ctx.newCDPSession(page)
-    for (const rate of [1, 4]) {
+    for (const rate of [1]) {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate })
       const rows = await page.evaluate(async ({ plan, fens }: { plan: { level: number; setup: string[]; go: string }[]; fens: string[] }) => {
         const worker = new Worker('/stockfish/19.0.1/stockfish-19-lite-single.js')
@@ -418,28 +498,44 @@ try {
           worker.addEventListener('message', h)
         })
         let nps = 0
-        worker.addEventListener('message', (ev) => { const m = /nps (\d+)/.exec(String(ev.data)); if (m) nps = Math.max(nps, Number(m[1])) })
+        let nodes = 0
+        worker.addEventListener('message', (ev) => {
+          const line = String(ev.data)
+          const m = /nps (\d+)/.exec(line); if (m) nps = Math.max(nps, Number(m[1]))
+          const n = / nodes (\d+)/.exec(line); if (n) nodes = Math.max(nodes, Number(n[1]))
+        })
         worker.postMessage('uci'); await wait((l) => l === 'uciok')
         worker.postMessage('isready'); await wait((l) => l === 'readyok')
-        const out: { level: number; median: number; max: number }[] = []
+        const out: { level: number; median: number; max: number; maxNodes: number }[] = []
         for (const p of plan) {
           const times: number[] = []
+          let maxNodes = 0
           for (const fen of fens) {
+            nodes = 0
             for (const c of p.setup) worker.postMessage(c)
             worker.postMessage(`position fen ${fen}`)
             const t0 = performance.now()
             worker.postMessage(p.go)
             await wait((l) => l.startsWith('bestmove'))
             times.push(performance.now() - t0)
+            maxNodes = Math.max(maxNodes, nodes)
           }
           times.sort((a, b) => a - b)
-          out.push({ level: p.level, median: times[times.length >> 1], max: times[times.length - 1] })
+          out.push({ level: p.level, median: times[times.length >> 1], max: times[times.length - 1], maxNodes })
         }
         worker.terminate()
         return { out, nps }
       }, { plan, fens })
-      log(`CPU throttle ${rate}x: peak ${Math.round(rows.nps / 1000)} knps; ` + rows.out.map((r: { level: number; median: number; max: number }) => `L${r.level} ${r.median.toFixed(0)}/${r.max.toFixed(0)}ms`).join(', '))
-      if (rate === 4) check(rows.out.every((r: { max: number }) => r.max <= 2100), 'every level answers within ~2 s with 4x CPU throttling')
+      log(`desktop (Mac mini): peak ${Math.round(rows.nps / 1000)} knps; think median/max: ` + rows.out.map((r: { level: number; median: number; max: number }) => `L${r.level} ${r.median.toFixed(0)}/${r.max.toFixed(0)}ms`).join(', '))
+      // CDP throttling does not reach the worker, so estimate a mid phone from node counts: the depth-limited
+      // levels stop at their node count, the timed ones at their movetime cap.
+      const PHONE_NPS = 250_000 // assumed: mid-range Android phone, lite NNUE, single thread
+      const est = rows.out.map((r: { level: number; maxNodes: number }) => {
+        const s = levelSettings(r.level)
+        return { level: r.level, nodes: r.maxNodes, ms: Math.min(s.movetime, (r.maxNodes / PHONE_NPS) * 1000) }
+      })
+      log(`mid phone estimate at ${PHONE_NPS / 1000} knps (max nodes → ms, capped by movetime): ` + est.map((e) => `L${e.level} ${e.nodes}n→${e.ms.toFixed(0)}ms`).join(', '))
+      check(est.every((e) => e.ms <= 2000), 'every level stays within ~2 s on the mid-phone estimate (movetime caps ≤ 1.8 s)')
     }
     await ctx.close()
   }

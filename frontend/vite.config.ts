@@ -79,10 +79,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Browser engine assets require explicit size consent and must never be silently precached.
+        // engine-lab/ is the old opt-in engine experiment (explicit size consent): never precached.
         globIgnores: ['**/app-version.json', '**/engine-lab/**'],
-        // The on-device engine (public/stockfish/<version>/: ~28 KB js + 1.8 MB wasm, GPLv3 notice) is
-        // precached, so games vs the computer work offline after the first visit (2026-12-09).
+        // The on-device engine (public/stockfish/<version>/: ~28 KB js + 1.8 MB wasm, GPLv3 notice) IS
+        // precached on purpose: games vs the computer must work offline after the first visit (2026-12-09).
+        // Every visitor's service worker downloads it once in the background.
         globPatterns: ['**/*.{js,wasm,css,html}', 'stockfish/**/*.txt'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,

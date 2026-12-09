@@ -17,6 +17,18 @@ interface AppVersionFile {
   version?: string
 }
 
+/**
+ * /play/ (guest board) is its own document, written after the precache manifest: the service worker keeps it
+ * in a runtime cache (vite.config.ts, chess-play-page). Put it there after the first visit to any page, so the
+ * guest board opens offline even if /play/ itself was never visited under the worker (2026-12-09).
+ */
+async function warmPlayPage() {
+  if (!('caches' in window) || navigator.onLine === false) return
+  const cache = await caches.open('chess-play-page')
+  if (await cache.match('/play/')) return
+  await cache.add('/play/')
+}
+
 function registerAppServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
 
@@ -77,6 +89,7 @@ function registerAppServiceWorker() {
       .then((registration) => {
         // Some embedded browsers and automation resolve register() without a registration.
         if (!registration) return
+        void navigator.serviceWorker.ready.then(() => warmPlayPage()).catch(() => undefined)
         registration.waiting?.postMessage({ type: 'SKIP_WAITING' })
         registration.addEventListener('updatefound', () => {
           const worker = registration.installing
