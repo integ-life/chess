@@ -73,6 +73,9 @@ export const en = {
   'p.resBlack': 'Checkmate. Black wins.',
   'p.resStalemate': 'Stalemate. Draw.',
   'p.resKings': 'Only kings left. Draw.',
+  'p.resMaterial': 'Not enough pieces left to mate. Draw.',
+  'p.resRepetition': 'Threefold repetition. Draw.',
+  'p.resFifty': 'Fifty moves without a capture or a pawn move. Draw.',
   'p.checkmate': 'Checkmate',
   'p.patternSee': 'see the pattern ›',
   'p.patternReplay': 'Replay',
@@ -80,7 +83,7 @@ export const en = {
   'p.howH': 'How it works',
   'p.how1': 'Tap a piece to see where it can go, then tap a square.',
   'p.how2': 'Easy bot plays Black and answers in under a second. Flip the board and start a new game to play Black yourself.',
-  'p.how3': 'Two players: take turns on the same screen. Pawns that reach the last row become queens.',
+  'p.how3': 'Two players: take turns on the same screen. A pawn that reaches the last row promotes: tap the square again for a queen, or pick a rook, bishop or knight.',
   'p.strongH': 'Want a stronger opponent?',
   'p.strongLine': 'Sign in to play Stockfish at ten levels, analyse your games and play other people online.',
   'p.q1': 'Do I need an account to play?',
@@ -90,7 +93,7 @@ export const en = {
   'p.q3': 'Is my game saved?',
   'p.a3': 'Not on this page. Reloading starts a new game. Sign in to save games and open them on another device.',
   'p.q4': 'Which rules does the board know?',
-  'p.a4': 'All moves including castling, en passant and promotion, plus check, checkmate and stalemate. It does not call draws by repetition or by the fifty-move rule, and promotion is always to a queen.',
+  'p.a4': 'All moves including castling, en passant and promotion to any piece, plus check, checkmate and stalemate. It also calls draws by threefold repetition, the fifty-move rule and insufficient material.',
   'p.footerHome': 'Mate-in-one puzzles',
 } as const
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Board from '../components/board/Board'
 import { START_FEN, fromFEN } from '../chess/fen'
-import { applyMove, gameStatus } from '../chess/movegen'
+import { applyMove } from '../chess/movegen'
 import type { Color, Move, Position } from '../chess/types'
 import { opposite } from '../chess/types'
 import { gameComplete, gameStart, trackEvent } from '../analytics'
@@ -10,7 +10,7 @@ import type { LandingCopy, LandingKey } from './copy'
 import { botMove } from './bot'
 import { EndBoardOverlays, EndCards } from '../components/GameStage'
 import { useGameEndView } from '../play/useGameEndView'
-import { resolveGameEnd } from '../chess/gameEnd'
+import { lineStatus, resolveGameEndLine, type DrawReason } from '../chess/gameEnd'
 import { useI18n } from '../i18n'
 import { playMessages } from '../playI18n'
 
@@ -24,11 +24,16 @@ function onlyKings(pos: Position): boolean {
   return pos.board.every((p) => !p || p.type === 'k')
 }
 
-export function resultKey(pos: Position, mode: Mode, human: Color): LandingKey | null {
-  if (onlyKings(pos)) return 'p.resKings'
-  const status = gameStatus(pos)
+const DRAW_KEY: Record<DrawReason, LandingKey> = { 'insufficient-material': 'p.resMaterial', threefold: 'p.resRepetition', 'fifty-move': 'p.resFifty' }
+
+/** Result line for the game's positions (a single position has no history, so no repetition). */
+export function resultKey(line: Position | readonly Position[], mode: Mode, human: Color): LandingKey | null {
+  const positions: readonly Position[] = 'board' in line ? [line] : line
+  const pos = positions[positions.length - 1]
+  const status = lineStatus(positions)
+  if (status === 'ongoing') return null
   if (status === 'stalemate') return 'p.resStalemate'
-  if (status !== 'checkmate') return null
+  if (status !== 'checkmate') return status === 'insufficient-material' && onlyKings(pos) ? 'p.resKings' : DRAW_KEY[status]
   const winner = opposite(pos.turn)
   if (mode === 'bot') return winner === human ? 'p.resWin' : 'p.resLoss'
   return winner === 'r' ? 'p.resWhite' : 'p.resBlack'
@@ -46,13 +51,13 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   const startedFor = useRef(-1)
 
   const current = game.positions[game.positions.length - 1]
-  const result = resultKey(current, mode, game.human)
+  const result = useMemo(() => resultKey(game.positions, mode, game.human), [game.positions, mode, game.human])
   const botTurn = mode === 'bot' && !result && current.turn !== game.human
   const lastMove = game.moves[game.moves.length - 1] ?? null
   const { locale } = useI18n()
   const end = useMemo(
-    () => resolveGameEnd(gameStatus(current), current.turn, game.moves.length, lastMove, null, mode === 'bot' ? game.human : null),
-    [current, game.moves.length, lastMove, mode, game.human],
+    () => resolveGameEndLine(game.positions, lastMove, mode === 'bot' ? game.human : null),
+    [game.positions, lastMove, mode, game.human],
   )
   // card headlines stay the landing's own p.res* strings (design §8.2); the rest comes from playI18n
   const endText = useMemo(() => ({
@@ -60,7 +65,9 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
     checkmate: copy['p.checkmate'], checkmateWin: copy['p.resWin'], checkmateLoss: copy['p.resLoss'],
     checkmateNeutral: end?.winner === 'b' ? copy['p.resBlack'] : copy['p.resWhite'], stalemateDraw: copy['p.resStalemate'],
     patternSee: copy['p.patternSee'], patternReplay: copy['p.patternReplay'],
-  }), [copy, end?.winner, locale])
+    drawThreefold: copy['p.resRepetition'], drawFiftyMove: copy['p.resFifty'],
+    drawInsufficient: copy[result === 'p.resKings' ? 'p.resKings' : 'p.resMaterial'],
+  }), [copy, end?.winner, locale, result])
   const endView = useGameEndView({ positions: game.positions, moves: game.moves, ply: game.moves.length, end, locale, text: endText })
 
   // Easy bot: answers after a short pause so its move is visible.
@@ -79,7 +86,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   useEffect(() => {
     if (!result || doneFor.current === game.id) return
     doneFor.current = game.id
-    const res = result === 'p.resStalemate' || result === 'p.resKings' ? 'draw' : result === 'p.resLoss' ? 'loss' : 'win'
+    const res = result === 'p.resLoss' ? 'loss' : result === 'p.resWin' || result === 'p.resWhite' || result === 'p.resBlack' ? 'win' : 'draw'
     trackEvent('done', { where: 'board', mode, res })
     // family dictionary: game_complete for a game whose game_start was sent; value = half-moves played
     if (startedFor.current === game.id) {

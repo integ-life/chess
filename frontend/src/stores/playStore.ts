@@ -3,8 +3,7 @@ import type { Color, Move, Position } from '../chess/types'
 import { opposite } from '../chess/types'
 import { START_FEN, fromFEN, toFEN } from '../chess/fen'
 import { isLegal, makeMove } from '../chess/position'
-import { gameStatus } from '../chess/movegen'
-import { resultFromPosition } from '../chess/gameEnd'
+import { lineStatus, resultFromLine } from '../chess/gameEnd'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
 import { requestEngineMove } from '../api/client'
 import type { EngineConfig } from '../api/client'
@@ -117,13 +116,14 @@ function reportStart(gameId: number, config: PlayConfig, movesBefore: number) {
   gameStart(config.mode === 'ai' ? 'vs_ai' : 'two_player')
 }
 
-function reportEnd(gameId: number, config: PlayConfig, pos: Position, moveCount: number) {
-  const status = gameStatus(pos)
+function reportEnd(gameId: number, config: PlayConfig, positions: readonly Position[], moveCount: number) {
+  const pos = positions[positions.length - 1]
+  const status = lineStatus(positions)
   if (status === 'ongoing' || reportedStart !== gameId || reportedEnd === gameId) return
   reportedEnd = gameId
   if (config.mode !== 'ai') return gameComplete('two_player', undefined, moveCount)
-  // chess: stalemate is a draw; checkmate: the side to move has lost
-  const result = status === 'stalemate' ? 'draw' : opposite(pos.turn) === config.playerColor ? 'win' : 'lose'
+  // checkmate: the side to move has lost; stalemate, repetition, fifty moves, bare material: draw
+  const result = status !== 'checkmate' ? 'draw' : opposite(pos.turn) === config.playerColor ? 'win' : 'lose'
   gameComplete('vs_ai', result, moveCount)
 }
 
@@ -152,7 +152,6 @@ export const usePlayStore = create<PlayState>((set, get) => {
       return
     }
     const now = Date.now()
-    const last = positions[positions.length - 1]
     const { redPlayer, blackPlayer } = playersForConfig(config)
     const iccsMoves = moves.map(moveToICCS)
     set({ draftPersisted: true })
@@ -161,7 +160,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
       title: s.draftTitle || new Date(draftCreatedAt ?? now).toLocaleDateString(),
       redPlayer,
       blackPlayer,
-      result: resultFromPosition(last), // chess: stalemate is a draw, saved as 1/2-1/2
+      result: resultFromLine(positions), // stalemate and the automatic draws are saved as 1/2-1/2
       initialFen,
       moves: iccsMoves,
       tree: lineToVariationTree(iccsMoves, initialFen, { nodeIdPrefix: draftGameId }),
@@ -182,7 +181,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
       lastScore: score,
     }))
     void syncDraft()
-    reportEnd(gameId, get().config, nextPos, get().moves.length)
+    reportEnd(gameId, get().config, get().positions, get().moves.length)
   }
 
   async function localBotTurn(gameId: number) {
@@ -197,7 +196,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
   }
 
   async function maybeRequestAI() {
-    if (!aiTurn() || gameStatus(current()) !== 'ongoing') return
+    if (!aiTurn() || lineStatus(get().positions) !== 'ongoing') return
     const { gameId, config } = get()
     set({ thinking: true, engineError: null })
     if (config.localBot) return localBotTurn(gameId)
@@ -248,7 +247,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
       })
       void syncDraft()
       reportStart(get().gameId, config, moves.length)
-      reportEnd(get().gameId, config, nextPos, nextMoves.length)
+      reportEnd(get().gameId, config, get().positions, nextMoves.length)
       void maybeRequestAI()
     },
     undo: () => {

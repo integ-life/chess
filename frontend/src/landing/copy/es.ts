@@ -69,6 +69,9 @@ const es: LandingCopy = {
   'p.resBlack': 'Jaque mate. Ganan las negras.',
   'p.resStalemate': 'Rey ahogado. Tablas.',
   'p.resKings': 'Solo quedan los reyes. Tablas.',
+  'p.resMaterial': 'No queda material para dar mate. Tablas.',
+  'p.resRepetition': 'Triple repetición. Tablas.',
+  'p.resFifty': 'Cincuenta jugadas sin capturas ni movimientos de peón. Tablas.',
   'p.checkmate': 'Jaque mate',
   'p.patternSee': 'ver el patrón ›',
   'p.patternReplay': 'Repetir',
@@ -76,7 +79,7 @@ const es: LandingCopy = {
   'p.howH': 'Cómo funciona',
   'p.how1': 'Toca una pieza para ver adónde puede ir y luego toca una casilla.',
   'p.how2': 'El bot fácil juega con negras y responde en menos de un segundo. Gira el tablero y empieza una partida nueva para jugar tú con negras.',
-  'p.how3': 'Dos jugadores: se juega por turnos en la misma pantalla. Los peones que llegan a la última fila se coronan como damas.',
+  'p.how3': 'Dos jugadores: se juega por turnos en la misma pantalla. Un peón que llega a la última fila corona: toca otra vez la casilla para dama, o elige torre, alfil o caballo.',
   'p.strongH': '¿Quieres un rival más fuerte?',
   'p.strongLine': 'Inicia sesión para jugar contra Stockfish en diez niveles, analizar tus partidas y jugar en línea con otras personas.',
   'p.q1': '¿Necesito una cuenta para jugar?',
@@ -86,7 +89,7 @@ const es: LandingCopy = {
   'p.q3': '¿Se guarda mi partida?',
   'p.a3': 'No en esta página. Al recargar empieza una partida nueva. Inicia sesión para guardar partidas y abrirlas en otro dispositivo.',
   'p.q4': '¿Qué reglas conoce el tablero?',
-  'p.a4': 'Todas las jugadas, incluidos el enroque, la captura al paso y la coronación, además del jaque, el jaque mate y las tablas por rey ahogado. No declara tablas por triple repetición ni por la regla de los cincuenta movimientos, y la coronación siempre es a dama.',
+  'p.a4': 'Todas las jugadas, incluidos el enroque, la captura al paso y la coronación a cualquier pieza, además del jaque, el jaque mate y las tablas por rey ahogado. También declara tablas por triple repetición, por la regla de los cincuenta movimientos y por material insuficiente.',
   'p.footerHome': 'Problemas de mate en una jugada',
 }
 

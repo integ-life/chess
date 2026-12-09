@@ -125,4 +125,23 @@ describe('easy bot', () => {
     expect(resultKey(fromFEN('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 'two', 'r')).toBe('p.resStalemate')
     expect(resultKey(fromFEN('7k/8/6K1/8/8/8/8/8 b - - 0 1'), 'bot', 'r')).toBe('p.resKings')
   })
+
+  it('names the automatic draws from the whole game', () => {
+    expect(resultKey(fromFEN('7k/8/6K1/8/8/8/8/1N6 b - - 0 1'), 'bot', 'r')).toBe('p.resMaterial')
+    expect(resultKey(fromFEN('7k/8/6K1/8/8/8/8/R7 b - - 100 90'), 'two', 'r')).toBe('p.resFifty')
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8']
+    const plies = [...shuffle, ...shuffle]
+    const line = plies.map((_, i) => sequence(start, plies.slice(0, i + 1)))
+    line.unshift(fromFEN(start))
+    expect(resultKey(line, 'bot', 'r')).toBe('p.resRepetition')
+    expect(resultKey(line.slice(0, -1), 'bot', 'r')).toBeNull()
+  })
+
+  it('the rules answer no longer says promotion is always a queen or that draws are not called', () => {
+    expect(en['p.a4']).toMatch(/threefold repetition/)
+    expect(en['p.a4']).not.toMatch(/always to a queen|does not call/)
+    expect(en['p.how3']).toMatch(/rook, bishop or knight/)
+    expect(read('../../landing/play.html')).not.toMatch(/become queens|always to a queen/)
+  })
 })

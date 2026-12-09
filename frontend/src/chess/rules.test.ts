@@ -1,121 +1,118 @@
+// Chess rules of the kernel (replaces the xiangqi-era rules tests). Draw rules live in draw.test.ts.
 import { describe, expect, it } from 'vitest'
 import { START_FEN, fromFEN, toFEN } from './fen'
-import { gameStatus, inCheck, legalMoves } from './movegen'
-import { makeMove } from './position'
-import { moveFromICCS, moveToChinese, moveToICCS } from './notation'
-import { sq } from './types'
+import { applyMove, gameStatus, inCheck, legalMoves } from './movegen'
+import { isLegal, makeMove } from './position'
+import { moveFromICCS, moveFromSAN, moveToICCS, moveToSAN } from './notation'
 
-function movesFrom(fen: string, iccsFrom: string): string[] {
+function movesFrom(fen: string, from: string): string[] {
   const pos = fromFEN(fen)
-  const from = moveFromICCS(iccsFrom + iccsFrom).from
-  return legalMoves(pos, from).map(moveToICCS)
+  return legalMoves(pos, moveFromICCS(from + from).from).map(moveToICCS).sort()
+}
+
+function play(fen: string, ...uci: string[]) {
+  let pos = fromFEN(fen)
+  for (const u of uci) {
+    const m = moveFromICCS(u)
+    expect(isLegal(pos, m), u).toBe(true)
+    pos = makeMove(pos, m)
+  }
+  return pos
 }
 
 describe('fen', () => {
-  it('round-trips the start position', () => {
+  it('round-trips the start position and a position with ep, clocks and partial castling', () => {
     expect(toFEN(fromFEN(START_FEN))).toBe(START_FEN)
+    const fen = 'r3k2r/8/8/3pP3/8/8/8/R3K2R w Kq d6 7 31'
+    expect(toFEN(fromFEN(fen))).toBe(fen)
+    expect(fromFEN(fen).halfmove).toBe(7)
+  })
+  it('has 20 legal moves from the start', () => {
+    expect(legalMoves(fromFEN(START_FEN))).toHaveLength(20)
   })
 })
 
-describe('piece rules', () => {
-  it('horse leg blocking (蹩马腿)', () => {
-    // 红马 b0，b1 有兵蹩腿 → 上跳 a2/c2 均被蹩，只能走 d1（黑将放 d9 避免白脸将）
-    const fen = '3k5/9/9/9/9/9/9/9/1P7/1N2K4 w - - 0 1'
-    expect(movesFrom(fen, 'b0').sort()).toEqual(['b0d1'])
+describe('piece moves', () => {
+  it('knight jumps over pieces', () => {
+    expect(movesFrom(START_FEN, 'g1')).toEqual(['g1f3', 'g1h3'])
   })
-
-  it('elephant eye blocking (塞象眼)', () => {
-    // 红相 c0，d1 被堵 → 只能走 a2
-    const fen = '3k5/9/9/9/9/9/9/9/3P5/2B1K4 w - - 0 1'
-    expect(movesFrom(fen, 'c0').sort()).toEqual(['c0a2'])
+  it('bishop slides until blocked and captures the first enemy piece', () => {
+    expect(movesFrom('4k3/8/8/8/3p4/8/1B6/4K3 w - - 0 1', 'b2')).toEqual(['b2a1', 'b2a3', 'b2c1', 'b2c3', 'b2d4'])
   })
-
-  it('elephant cannot cross the river', () => {
-    // 红相在 c4（河边）→ 不能过河到 a6/e6，只能退 a2/e2
-    const fen = '3k5/9/9/9/9/2B6/9/9/9/4K4 w - - 0 1'
-    expect(movesFrom(fen, 'c4').sort()).toEqual(['c4a2', 'c4e2'])
+  it('a pinned piece cannot leave the pin line', () => {
+    expect(movesFrom('4r1k1/8/8/8/8/8/4N3/4K3 w - - 0 1', 'e2')).toEqual([])
   })
-
-  it('cannon needs exactly one screen to capture', () => {
-    // 红炮 e2，e5 有炮架（黑卒），e9 黑将 → 可打 e9；e3/e4 是空位可走；不能吃 e5
-    const fen = '4k4/9/9/9/4p4/9/9/4C4/9/4K4 w - - 0 1'
-    const moves = movesFrom(fen, 'e2')
-    expect(moves).toContain('e2e9') // 隔子打将
-    expect(moves).toContain('e2e3')
-    expect(moves).not.toContain('e2e5') // 不能直接吃炮架
-    expect(moves).not.toContain('e2e6') // 炮架后的空位不能落
-  })
-
-  it('pawn moves forward only before river, plus sideways after', () => {
-    // 黑将放 d9，避免兵离开 e 线时触发白脸将干扰用例
-    const before = movesFrom('3k5/9/9/9/9/9/4P4/9/9/4K4 w - - 0 1', 'e3') // 未过河
-    expect(before.sort()).toEqual(['e3e4'])
-    const after = movesFrom('3k5/9/9/4P4/9/9/9/9/9/4K4 w - - 0 1', 'e6') // 已过河
-    expect(after.sort()).toEqual(['e6d6', 'e6e7', 'e6f6'])
+  it('pawn: double step only from the start rank, and not through a piece', () => {
+    expect(movesFrom(START_FEN, 'e2')).toEqual(['e2e3', 'e2e4'])
+    expect(movesFrom('4k3/8/8/8/8/4n3/4P3/4K3 w - - 0 1', 'e2')).toEqual([])
   })
 })
 
-describe('check rules', () => {
-  it('flying general (白脸将) makes a move illegal', () => {
-    // 红帅 e0、黑将 e9，中间只有红车 d0 可动 → 车不能离开… 改成：帅不能横移到对脸线
-    // 红帅 d0，黑将 e9：帅走 e0 会白脸 → 非法
-    const fen = '4k4/9/9/9/9/9/9/9/9/3K5 w - - 0 1'
-    const moves = movesFrom(fen, 'd0')
-    expect(moves).not.toContain('d0e0')
-    expect(moves).toContain('d0d1')
+describe('special moves', () => {
+  it('castles both sides, moving the rook too', () => {
+    const fen = 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1'
+    expect(movesFrom(fen, 'e1')).toEqual(expect.arrayContaining(['e1g1', 'e1c1']))
+    const after = play(fen, 'e1g1')
+    expect(toFEN(after).split(' ')[0]).toBe('r3k2r/8/8/8/8/8/8/R4RK1')
+    expect(after.castling).toBe('kq')
   })
-
-  it('detects check by cannon over a screen', () => {
-    // 黑将 e9，红炮 e2，炮架 e5 → 黑被将军
-    const fen = '4k4/9/9/9/4p4/9/9/4C4/9/4K4 b - - 0 1'
-    expect(inCheck(fromFEN(fen), 'b')).toBe(true)
+  it('cannot castle out of, through or into check', () => {
+    expect(movesFrom('4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1')).not.toEqual(expect.arrayContaining(['e1g1']))
+    expect(movesFrom('5rk1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1')).not.toContain('e1g1')
+    expect(movesFrom('5rk1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1')).toContain('e1c1')
+    expect(movesFrom('3r2k1/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1')).not.toContain('e1c1')
   })
-
-  it('detects checkmate (将死)', () => {
-    // 双车错：红车 a9 沿底线将军，红车 b8 控制第 8 横线 → 黑将无处可逃
-    const mate = 'R3k4/1R7/9/9/9/9/9/9/9/4K4 b - - 0 1'
-    const pos = fromFEN(mate)
-    expect(inCheck(pos, 'b')).toBe(true)
-    expect(gameStatus(pos)).toBe('checkmate')
+  it('captures en passant only right after the double step', () => {
+    const pos = play(START_FEN, 'e2e4', 'a7a6', 'e4e5', 'd7d5')
+    expect(legalMoves(pos, moveFromICCS('e5e5').from).map(moveToICCS)).toContain('e5d6')
+    const after = makeMove(pos, moveFromICCS('e5d6'))
+    expect(toFEN(after).split(' ')[0]).toBe('rnbqkbnr/1pp1pppp/p2P4/8/8/8/PPPP1PPP/RNBQKBNR')
+    const late = play(START_FEN, 'e2e4', 'a7a6', 'e4e5', 'd7d5', 'h2h3', 'h7h6')
+    expect(legalMoves(late, moveFromICCS('e5e5').from).map(moveToICCS)).not.toContain('e5d6')
   })
+  it('promotion offers queen, rook, bishop and knight, on a push and on a capture', () => {
+    const fen = '1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1'
+    expect(movesFrom(fen, 'a7')).toEqual(['a7a8b', 'a7a8n', 'a7a8q', 'a7a8r', 'a7b8b', 'a7b8n', 'a7b8q', 'a7b8r'])
+  })
+  it('the chosen piece is placed: underpromotion to a knight gives check', () => {
+    const pos = play('4k3/2P5/8/8/8/8/8/4K3 w - - 0 1', 'c7c8n')
+    expect(pos.board[moveFromICCS('c8c8').from]).toEqual({ color: 'r', type: 'h' })
+    expect(inCheck(pos, 'b')).toBe(false)
+    const fork = play('8/2P1k3/8/8/8/8/8/4K3 w - - 0 1', 'c7c8n')
+    expect(inCheck(fork, 'b')).toBe(true)
+  })
+  it('a black pawn promotes on the first rank', () => {
+    expect(movesFrom('4k3/8/8/8/8/8/6p1/4K3 b - - 0 1', 'g2')).toEqual(['g2g1b', 'g2g1n', 'g2g1q', 'g2g1r'])
+  })
+})
 
-  it('detects stalemate (困毙) as a loss', () => {
-    // 黑仅剩将在 d9，红车 e8 控制 d8 与 e9，黑未被将军但无着可走 → 困毙
-    const fen = '3k5/4R4/9/9/9/9/9/9/9/4K4 b - - 0 1'
-    const pos = fromFEN(fen)
+describe('game status', () => {
+  it("fool's mate is checkmate", () => {
+    expect(gameStatus(play(START_FEN, 'f2f3', 'e7e5', 'g2g4', 'd8h4'))).toBe('checkmate')
+  })
+  it('stalemate: not in check and no legal move', () => {
+    const pos = fromFEN('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')
     expect(inCheck(pos, 'b')).toBe(false)
     expect(gameStatus(pos)).toBe('stalemate')
+  })
+  it('underpromotion avoids stalemate where a queen would stalemate', () => {
+    const before = fromFEN('8/k1P5/8/K7/8/8/8/8 w - - 0 1')
+    expect(gameStatus(applyMove(before, moveFromICCS('c7c8q')))).toBe('stalemate')
+    expect(gameStatus(applyMove(before, moveFromICCS('c7c8r')))).toBe('ongoing')
   })
 })
 
 describe('notation', () => {
-  const start = fromFEN(START_FEN)
-
-  it('converts ICCS both ways', () => {
-    const m = moveFromICCS('h2e2')
-    expect(m).toEqual({ from: sq(7, 2), to: sq(4, 2) })
-    expect(moveToICCS(m)).toBe('h2e2')
+  it('UCI round-trips every promotion piece as q/r/b/n (what online games send)', () => {
+    for (const u of ['a7a8q', 'a7a8r', 'a7a8b', 'a7a8n', 'e2e4', 'e1g1']) expect(moveToICCS(moveFromICCS(u))).toBe(u)
+    expect(moveFromICCS('a7a8n').promotion).toBe('h')
+    expect(moveFromICCS('a7a8b').promotion).toBe('e')
   })
-
-  it('renders 炮二平五', () => {
-    expect(moveToChinese(start, moveFromICCS('h2e2'))).toBe('炮二平五')
-  })
-
-  it('renders 馬八进七 for red horse b0c2', () => {
-    expect(moveToChinese(start, moveFromICCS('b0c2'))).toBe('馬八进七')
-  })
-
-  it('renders black moves with arabic numerals', () => {
-    const afterRed = makeMove(start, moveFromICCS('h2e2'))
-    // 黑炮 b7（黑方 2 路）平中：b7e7 → 砲2平5
-    expect(moveToChinese(afterRed, moveFromICCS('b7e7'))).toBe('砲2平5')
-  })
-
-  it('disambiguates 前/后 for tandem rooks', () => {
-    // 红双车同在 a 线（a0、a4），前车（a4 更靠近黑方）平移
-    const fen = '4k4/9/9/9/9/R8/9/9/9/R3K4 w - - 0 1'
-    const pos = fromFEN(fen)
-    expect(moveToChinese(pos, moveFromICCS('a4e4'))).toBe('前車平五')
-    expect(moveToChinese(pos, moveFromICCS('a0a1'))).toBe('后車进一')
+  it('SAN reads and writes underpromotions', () => {
+    const pos = fromFEN('1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1')
+    expect(moveToICCS(moveFromSAN(pos, 'a8=N'))).toBe('a7a8n')
+    expect(moveToICCS(moveFromSAN(pos, 'axb8=R+'))).toBe('a7b8r')
+    expect(moveToSAN(pos, moveFromICCS('a7b8q'))).toBe('axb8=Q+')
+    expect(moveToSAN(pos, moveFromICCS('a7a8b'))).toBe('a8=B')
   })
 })

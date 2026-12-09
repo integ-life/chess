@@ -69,6 +69,9 @@ const de: LandingCopy = {
   'p.resBlack': 'Schachmatt. Schwarz gewinnt.',
   'p.resStalemate': 'Patt. Remis.',
   'p.resKings': 'Nur noch die Könige. Remis.',
+  'p.resMaterial': 'Nicht genug Material zum Mattsetzen. Remis.',
+  'p.resRepetition': 'Dreifache Stellungswiederholung. Remis.',
+  'p.resFifty': '50 Züge ohne Schlagen oder Bauernzug. Remis.',
   'p.checkmate': 'Schachmatt',
   'p.patternSee': 'Mattbild ansehen ›',
   'p.patternReplay': 'Nochmal',
@@ -76,7 +79,7 @@ const de: LandingCopy = {
   'p.howH': 'So funktioniert es',
   'p.how1': 'Tippe eine Figur an, um zu sehen, wohin sie ziehen kann, und tippe dann ein Feld an.',
   'p.how2': 'Der einfache Bot spielt Schwarz und antwortet in weniger als einer Sekunde. Drehe das Brett und starte eine neue Partie, um selbst Schwarz zu spielen.',
-  'p.how3': 'Zwei Spieler: Ihr zieht abwechselnd auf demselben Bildschirm. Bauern, die die letzte Reihe erreichen, werden in Damen umgewandelt.',
+  'p.how3': 'Zwei Spieler: Ihr zieht abwechselnd auf demselben Bildschirm. Erreicht ein Bauer die letzte Reihe, wird er umgewandelt: Feld noch einmal antippen für eine Dame, oder Turm, Läufer bzw. Springer wählen.',
   'p.strongH': 'Willst du einen stärkeren Gegner?',
   'p.strongLine': 'Melde dich an, um gegen Stockfish auf zehn Stufen zu spielen, deine Partien zu analysieren und online gegen andere zu spielen.',
   'p.q1': 'Brauche ich ein Konto zum Spielen?',
@@ -86,7 +89,7 @@ const de: LandingCopy = {
   'p.q3': 'Wird meine Partie gespeichert?',
   'p.a3': 'Nicht auf dieser Seite. Beim Neuladen beginnt eine neue Partie. Melde dich an, um Partien zu speichern und auf einem anderen Gerät zu öffnen.',
   'p.q4': 'Welche Regeln kennt das Brett?',
-  'p.a4': 'Alle Züge einschließlich Rochade, en passant und Umwandlung sowie Schach, Schachmatt und Patt. Remis durch dreifache Stellungswiederholung oder die 50-Züge-Regel erkennt es nicht, und umgewandelt wird immer in eine Dame.',
+  'p.a4': 'Alle Züge einschließlich Rochade, en passant und Umwandlung in jede Figur sowie Schach, Schachmatt und Patt. Remis durch dreifache Stellungswiederholung, die 50-Züge-Regel und ungenügendes Material erkennt es ebenfalls.',
   'p.footerHome': 'Matt-in-einem-Zug-Aufgaben',
 }
 

@@ -76,6 +76,12 @@ export function endCopy(
       return { headline: pick(text.timeoutWin, text.timeoutLoss, fillMessage(text.timeoutNeutral, { loser })), sub: end.viewer === 'neutral' ? joinSub(fillMessage(text.sideWins, { side: winner }), after) : after, score, tone, quip: '' }
     case 'draw-agreement':
       return { headline: text.drawAgreed, sub: after, score, tone, quip: '' }
+    case 'threefold':
+      return { headline: text.drawThreefold, sub: text.drawThreefoldWhy, score, tone, quip: '' }
+    case 'fifty-move':
+      return { headline: text.drawFiftyMove, sub: text.drawFiftyMoveWhy, score, tone, quip: '' }
+    case 'insufficient-material':
+      return { headline: text.drawInsufficient, sub: text.drawInsufficientWhy, score, tone, quip: '' }
   }
   return { headline: text.gameOver, sub: after, score: '', tone: 'draw', quip: '' }
 }

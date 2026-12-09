@@ -43,6 +43,20 @@ describe('endCopy', () => {
     expect(u).toMatchObject({ headline: 'Game over', score: '' })
     expect(scoreFor(end('ongoing', 'r', 'r', { status: 'finished', result: '1-0', resultReason: 'mystery' }))).toBe('')
   })
+  it('automatic draws: grey ½–½ with the reason named, in every view', () => {
+    const cases = [
+      ['threefold', 'Draw by threefold repetition', 'The same position came up a third time', '三次重复局面，和棋'],
+      ['fifty-move', 'Draw by the fifty-move rule', 'Fifty moves by each side without a capture or a pawn move', '五十回合规则，和棋'],
+      ['insufficient-material', 'Draw: insufficient material', 'Neither side has enough pieces left to checkmate', '子力不足，和棋'],
+    ] as const
+    for (const [kind, headline, sub, zhHeadline] of cases) {
+      for (const viewer of ['r', 'b', null] as const) {
+        expect(endCopy(end(kind, 'r', viewer), en, { finalTurn: 'r', moveLine: '40. Nf3' })).toMatchObject({ headline, sub, score: '½–½', tone: 'draw', quip: '' })
+      }
+      expect(endCopy(end(kind, 'b', 'r'), zh, { finalTurn: 'b' }).headline).toBe(zhHeadline)
+      expect(endStatusLine(end(kind, 'b', null), en)).toBe(headline)
+    }
+  })
   it('writes the scoresheet move in SAN with the move number', () => {
     const pos = fromFEN('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4')
     expect(scoresheetMove(pos, moveFromICCS('h5f7'), 7)).toBe('4. Qxf7#')

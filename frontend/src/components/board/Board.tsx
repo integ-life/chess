@@ -6,6 +6,7 @@ import { useBoardThemeStore } from '../../stores/boardThemeStore'
 import { useI18n } from '../../i18n'
 import type { Locale } from '../../i18n'
 import { deriveSlide, squareXY } from './geometry'
+import { movesTo, promotionCells, promotionLabel } from './promotion'
 
 interface BoardProps {
   position: Position
@@ -54,6 +55,8 @@ function PieceText({ piece, x, y, className }: { piece: Piece; x: number; y: num
 
 export default function Board({ position, lastMove, moveColor, onMove, flipped, label, animateMoves, focus, focusAnimate, tippedKing, stillKing }: BoardProps) {
   const [selected, setSelected] = useState<Square | null>(null)
+  // promotion picker: open for one position only, so a new position (or losing the move) closes it
+  const [promo, setPromo] = useState<{ position: Position; choices: Move[] } | null>(null)
   const theme = useBoardThemeStore((s) => s.theme)
   const { locale } = useI18n()
   const uid = useId().replace(/:/g, '')
@@ -83,10 +86,21 @@ export default function Board({ position, lastMove, moveColor, onMove, flipped, 
     const file = flipped ? 7 - col : col, rank = flipped ? row : 7 - row
     return sq(file, rank)
   }
+  const picking = promo && promo.position === position && canMove ? promo.choices : null
+  const closePicker = () => { setPromo(null); setSelected(null) }
+  useEffect(() => {
+    if (!picking) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPromo(null); setSelected(null) } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [picking])
+  const choose = (m: Move) => { setPromo(null); setSelected(null); onMove?.(m) }
   const click = (s: Square) => {
     if (!canMove) return
-    const target = options.find((m) => m.to === s)
-    if (selected !== null && target) { onMove?.(target); setSelected(null); return }
+    if (picking) { closePicker(); return }
+    const hit = selected !== null ? movesTo(options, s) : null
+    if (hit && 'play' in hit) { onMove?.(hit.play); setSelected(null); return }
+    if (hit) { setPromo({ position, choices: hit.choose }); return }
     const p = position.board[s]
     setSelected(p?.color === moveColor ? (selected === s ? null : s) : null)
   }
@@ -188,6 +202,30 @@ export default function Board({ position, lastMove, moveColor, onMove, flipped, 
         {pieces}
         {movers}
       </g>
+      {picking && (
+        <g className="board-promo-picker" data-testid="promotion-picker">
+          {/* tap outside the column: cancel (the pawn stays where it was) */}
+          <rect x="0" y="0" width="800" height="800" fill="rgba(15, 23, 42, 0.45)" onClick={closePicker} />
+          {promotionCells(picking[0].to, flipped, picking.length).map(({ col, row }, i) => {
+            const m = picking[i]
+            const piece: Piece = { color: position.turn, type: m.promotion ?? 'a' }
+            const x = col * 100, y = row * 100
+            const name = promotionLabel(locale, m.promotion ?? 'a')
+            return (
+              <g
+                key={m.promotion} role="button" tabIndex={0} aria-label={name} className="cursor-pointer" data-promotion={m.promotion}
+                onClick={(e) => { e.stopPropagation(); choose(m) }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(m) } }}
+              >
+                <title>{name}</title>
+                <rect x={x} y={y} width="100" height="100" className={(col + row) % 2 === 0 ? 'board-square-light' : 'board-square-dark'} />
+                <circle cx={x + 50} cy={y + 50} r="44" fill="none" stroke="var(--board-selection)" strokeWidth={i === 0 ? 7 : 3} />
+                <g pointerEvents="none"><PieceText piece={piece} x={x} y={y} /></g>
+              </g>
+            )
+          })}
+        </g>
+      )}
     </svg>
   )
 }

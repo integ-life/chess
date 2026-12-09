@@ -69,6 +69,9 @@ const id: LandingCopy = {
   'p.resBlack': 'Skakmat. Hitam menang.',
   'p.resStalemate': 'Pat. Remis.',
   'p.resKings': 'Hanya tersisa raja. Remis.',
+  'p.resMaterial': 'Bidak tidak cukup untuk skakmat. Remis.',
+  'p.resRepetition': 'Pengulangan tiga kali. Remis.',
+  'p.resFifty': 'Lima puluh langkah tanpa memakan atau langkah pion. Remis.',
   'p.checkmate': 'Skakmat',
   'p.patternSee': 'lihat polanya ›',
   'p.patternReplay': 'Putar ulang',
@@ -76,7 +79,7 @@ const id: LandingCopy = {
   'p.howH': 'Cara kerjanya',
   'p.how1': 'Ketuk bidak untuk melihat ke mana ia bisa melangkah, lalu ketuk petak.',
   'p.how2': 'Bot mudah memainkan Hitam dan membalas dalam kurang dari satu detik. Balik papan dan mulai partai baru untuk memainkan Hitam sendiri.',
-  'p.how3': 'Dua pemain: bergantian di layar yang sama. Pion yang mencapai baris terakhir dipromosikan menjadi ratu.',
+  'p.how3': 'Dua pemain: bergantian di layar yang sama. Pion yang mencapai baris terakhir dipromosikan: ketuk petak itu lagi untuk ratu, atau pilih benteng, gajah, atau kuda.',
   'p.strongH': 'Mau lawan yang lebih kuat?',
   'p.strongLine': 'Masuk untuk bermain melawan Stockfish di sepuluh level, menganalisis partaimu, dan bermain online melawan orang lain.',
   'p.q1': 'Apakah perlu akun untuk bermain?',
@@ -86,7 +89,7 @@ const id: LandingCopy = {
   'p.q3': 'Apakah partaiku tersimpan?',
   'p.a3': 'Tidak di halaman ini. Memuat ulang akan memulai partai baru. Masuk untuk menyimpan partai dan membukanya di perangkat lain.',
   'p.q4': 'Aturan apa saja yang dikenal papan ini?',
-  'p.a4': 'Semua langkah termasuk rokade, en passant, dan promosi, ditambah skak, skakmat, dan pat. Papan tidak menyatakan remis karena pengulangan tiga kali atau aturan lima puluh langkah, dan promosi selalu menjadi ratu.',
+  'p.a4': 'Semua langkah termasuk rokade, en passant, dan promosi ke bidak apa pun, ditambah skak, skakmat, dan pat. Papan juga menyatakan remis karena pengulangan tiga kali, aturan lima puluh langkah, dan materi yang tidak cukup.',
   'p.footerHome': 'Soal skakmat satu langkah',
 }
 

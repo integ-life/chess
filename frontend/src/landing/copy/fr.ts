@@ -69,6 +69,9 @@ const fr: LandingCopy = {
   'p.resBlack': 'Échec et mat. Les Noirs gagnent.',
   'p.resStalemate': 'Pat. Partie nulle.',
   'p.resKings': 'Il ne reste que les rois. Partie nulle.',
+  'p.resMaterial': 'Plus assez de matériel pour mater. Partie nulle.',
+  'p.resRepetition': 'Triple répétition. Partie nulle.',
+  'p.resFifty': 'Cinquante coups sans prise ni coup de pion. Partie nulle.',
   'p.checkmate': 'Échec et mat',
   'p.patternSee': 'voir le motif ›',
   'p.patternReplay': 'Rejouer',
@@ -76,7 +79,7 @@ const fr: LandingCopy = {
   'p.howH': 'Comment ça marche',
   'p.how1': 'Touchez une pièce pour voir où elle peut aller, puis touchez une case.',
   'p.how2': "Le bot facile joue les Noirs et répond en moins d'une seconde. Retournez l'échiquier et lancez une nouvelle partie pour jouer vous-même les Noirs.",
-  'p.how3': 'Deux joueurs : jouez chacun votre tour sur le même écran. Un pion qui atteint la dernière rangée est promu en dame.',
+  'p.how3': 'Deux joueurs : jouez chacun votre tour sur le même écran. Un pion qui atteint la dernière rangée est promu : touchez de nouveau la case pour une dame, ou choisissez tour, fou ou cavalier.',
   'p.strongH': "Envie d'un adversaire plus fort ?",
   'p.strongLine': "Connectez-vous pour jouer contre Stockfish à dix niveaux, analyser vos parties et affronter d'autres personnes en ligne.",
   'p.q1': 'Faut-il un compte pour jouer ?',
@@ -86,7 +89,7 @@ const fr: LandingCopy = {
   'p.q3': 'Ma partie est-elle enregistrée ?',
   'p.a3': 'Pas sur cette page. Recharger lance une nouvelle partie. Connectez-vous pour enregistrer vos parties et les ouvrir sur un autre appareil.',
   'p.q4': "Quelles règles l'échiquier connaît-il ?",
-  'p.a4': "Tous les coups, y compris le roque, la prise en passant et la promotion, ainsi que l'échec, l'échec et mat et le pat. Il ne déclare pas la partie nulle par triple répétition ni par la règle des cinquante coups, et la promotion se fait toujours en dame.",
+  'p.a4': "Tous les coups, y compris le roque, la prise en passant et la promotion en n'importe quelle pièce, ainsi que l'échec, l'échec et mat et le pat. Il déclare aussi la partie nulle par triple répétition, par la règle des cinquante coups et par manque de matériel.",
   'p.footerHome': 'Problèmes de mat en un coup',
 }
 

@@ -227,8 +227,26 @@ const pageMessages: Record<Locale, PageMessages> = {
   },
 }
 
+/** Automatic draws (batch B): headline + one-line reason for the result card. */
+export interface DrawMessages {
+  drawThreefold: string; drawThreefoldWhy: string
+  drawFiftyMove: string; drawFiftyMoveWhy: string
+  drawInsufficient: string; drawInsufficientWhy: string
+}
+
+const drawMessages: Record<Locale, DrawMessages> = {
+  'zh-CN': { drawThreefold: '三次重复局面，和棋', drawThreefoldWhy: '同一局面第三次出现', drawFiftyMove: '五十回合规则，和棋', drawFiftyMoveWhy: '双方各走五十步，没有吃子也没有动兵', drawInsufficient: '子力不足，和棋', drawInsufficientWhy: '双方剩下的子都不够将死对方' },
+  en: { drawThreefold: 'Draw by threefold repetition', drawThreefoldWhy: 'The same position came up a third time', drawFiftyMove: 'Draw by the fifty-move rule', drawFiftyMoveWhy: 'Fifty moves by each side without a capture or a pawn move', drawInsufficient: 'Draw: insufficient material', drawInsufficientWhy: 'Neither side has enough pieces left to checkmate' },
+  es: { drawThreefold: 'Tablas por triple repetición', drawThreefoldWhy: 'La misma posición se repitió por tercera vez', drawFiftyMove: 'Tablas por la regla de los cincuenta movimientos', drawFiftyMoveWhy: 'Cincuenta jugadas de cada bando sin capturas ni movimientos de peón', drawInsufficient: 'Tablas por material insuficiente', drawInsufficientWhy: 'Ningún bando tiene material suficiente para dar mate' },
+  fr: { drawThreefold: 'Nulle par triple répétition', drawThreefoldWhy: 'La même position est apparue une troisième fois', drawFiftyMove: 'Nulle par la règle des cinquante coups', drawFiftyMoveWhy: 'Cinquante coups de chaque camp sans prise ni coup de pion', drawInsufficient: 'Nulle par manque de matériel', drawInsufficientWhy: 'Aucun camp n’a assez de matériel pour mater' },
+  de: { drawThreefold: 'Remis durch dreifache Stellungswiederholung', drawThreefoldWhy: 'Dieselbe Stellung ist zum dritten Mal entstanden', drawFiftyMove: 'Remis durch die 50-Züge-Regel', drawFiftyMoveWhy: '50 Züge pro Seite ohne Schlagen oder Bauernzug', drawInsufficient: 'Remis: ungenügendes Material', drawInsufficientWhy: 'Keine Seite hat genug Material, um mattzusetzen' },
+  id: { drawThreefold: 'Remis karena pengulangan tiga kali', drawThreefoldWhy: 'Posisi yang sama muncul untuk ketiga kalinya', drawFiftyMove: 'Remis karena aturan lima puluh langkah', drawFiftyMoveWhy: 'Lima puluh langkah tiap pihak tanpa memakan atau langkah pion', drawInsufficient: 'Remis: materi tidak cukup', drawInsufficientWhy: 'Tidak ada pihak yang punya cukup bidak untuk skakmat' },
+  ja: { drawThreefold: '同一局面3回で引き分け', drawThreefoldWhy: '同じ局面が3回目に現れました', drawFiftyMove: '50手ルールで引き分け', drawFiftyMoveWhy: '双方50手の間、駒取りもポーンの移動もありませんでした', drawInsufficient: '戦力不足で引き分け', drawInsufficientWhy: 'どちらにもチェックメイトできるだけの駒が残っていません' },
+  ko: { drawThreefold: '3회 동형 반복으로 무승부', drawThreefoldWhy: '같은 국면이 세 번째로 나왔어요', drawFiftyMove: '50수 규칙으로 무승부', drawFiftyMoveWhy: '양측 50수 동안 잡기도 폰 이동도 없었어요', drawInsufficient: '기물 부족으로 무승부', drawInsufficientWhy: '어느 쪽도 체크메이트할 기물이 남아 있지 않아요' },
+}
+
 export const playMessages: Record<Locale, PlayText> =Object.fromEntries(
-  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l] }]),
+  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l] }]),
 ) as Record<Locale, PlayText>
 
-export type PlayText = PlayMessages & EndMessages & PageMessages
+export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages

@@ -33,7 +33,7 @@ import { useAuthStore } from '../auth'
 import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
 import { gameStatus } from '../chess/movegen'
-import { resolveGameEnd } from '../chess/gameEnd'
+import { lineStatus, resolveGameEnd } from '../chess/gameEnd'
 import { moveToDisplay } from '../chess/notation'
 import type { Move } from '../chess/types'
 import { useI18n } from '../i18n'
@@ -555,7 +555,8 @@ export default function PlayPage() {
   const displayPositions = onlineLine?.positions ?? positions
   const displayMoves = onlineLine?.moves ?? moves
   const pos = displayPositions[displayPositions.length - 1]
-  const status = gameStatus(pos)
+  // local games end on repetition / fifty moves / bare material too; online games wait for the server (batch B)
+  const status = useMemo(() => (onlineMatch ? gameStatus(pos) : lineStatus(displayPositions)), [onlineMatch, pos, displayPositions])
   const lastMove = displayMoves.length > 0 ? displayMoves[displayMoves.length - 1] : null
   const movesCN = useMemo(
     () => displayMoves.map((m, i) => moveToDisplay(displayPositions[i], m)),

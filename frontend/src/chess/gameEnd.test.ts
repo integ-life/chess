@@ -4,7 +4,7 @@ import { applyMove, gameStatus } from './movegen'
 import { moveFromICCS } from './notation'
 import { moveFromSAN, moveToSAN, sanTokens } from './san'
 import { moveToSAN as notationMoveToSAN } from './notation'
-import { resolveGameEnd, resolveGameEndAt, resultFromPosition } from './gameEnd'
+import { resolveGameEnd, resolveGameEndAt, resolveGameEndLine, resultFromPosition } from './gameEnd'
 
 const MATE = fromFEN('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1') // black is mated
 const STALEMATE = fromFEN('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')
@@ -46,6 +46,33 @@ describe('resolveGameEnd', () => {
   it('returns null while running', () => {
     expect(resolveGameEnd('ongoing', 'r', 0, null, null, null)).toBeNull()
     expect(resolveGameEnd('ongoing', 'r', 4, null, { status: 'active', result: '*' }, 'r')).toBeNull()
+  })
+
+  it('automatic draws end a local game as a draw, viewer neutral', () => {
+    for (const kind of ['threefold', 'fifty-move', 'insufficient-material'] as const) {
+      expect(resolveGameEnd(kind, 'r', 60, null, null, 'r')).toMatchObject({ kind, winner: null, viewer: 'neutral', finalPly: 60 })
+    }
+  })
+
+  it('a local draw reason does not end an online game the server still runs', () => {
+    expect(resolveGameEnd('threefold', 'r', 60, null, { status: 'active', result: '*' }, 'r')).toBeNull()
+  })
+
+  it('server draw reasons (A2 contract) map to the draw kinds', () => {
+    expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'threefold'), 'r')?.kind).toBe('threefold')
+    expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'repetition'), 'r')?.kind).toBe('threefold')
+    expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'fifty-move'), 'r')?.kind).toBe('fifty-move')
+    expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'insufficient-material'), 'r')).toMatchObject({ kind: 'insufficient-material', winner: null })
+    expect(resolveGameEnd('ongoing', 'r', 60, null, finished('1/2-1/2', 'agreement'), 'r')?.kind).toBe('draw-agreement')
+  })
+
+  it('resolveGameEndLine reads repetition from the whole line', () => {
+    let pos = fromFEN(START_FEN)
+    const line = [pos]
+    for (const u of ['g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8']) line.push(pos = applyMove(pos, moveFromICCS(u)))
+    expect(resolveGameEndLine(line, null, 'b')).toMatchObject({ kind: 'threefold', winner: null, finalPly: 8 })
+    expect(resolveGameEndLine(line.slice(0, -1), null, 'b')).toBeNull()
+    expect(resolveGameEndLine([MATE], null, 'r')?.kind).toBe('checkmate')
   })
 
   it('resultFromPosition saves stalemate as a draw', () => {
