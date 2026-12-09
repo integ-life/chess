@@ -8,6 +8,11 @@ import { opposite } from '../chess/types'
 import { gameComplete, gameStart, trackEvent } from '../analytics'
 import type { LandingCopy, LandingKey } from './copy'
 import { botMove } from './bot'
+import { cancelDeviceSearch, deviceMove, preloadEngine } from '../engine/localEngine'
+import { EngineCancelled } from '../engine/uci'
+import { EngineLicence, EngineLoadingNote, OnDeviceBadge } from '../engine/EngineUi'
+import { moveFromICCS, moveToICCS } from '../chess/notation'
+import { isLegal } from '../chess/position'
 import { EndBoardOverlays, EndCards } from '../components/GameStage'
 import { useGameEndView } from '../play/useGameEndView'
 import { lineStatus, resolveGameEndLine, type DrawReason } from '../chess/gameEnd'
@@ -20,6 +25,14 @@ interface Game { positions: Position[]; moves: Move[]; human: Color; id: number 
 interface Props { copy: LandingCopy; boardEl: HTMLElement; liveEl: HTMLElement; modesEl: HTMLElement | null }
 
 const started = { play: false, deep: false }
+
+/**
+ * The guest board's computer: the on-device Stockfish at this level (2026-12-09). Level 2 plays about as
+ * well as the old easy bot (5.5/10 against it), so the board stays beginner-friendly.
+ */
+const GUEST_ENGINE_LEVEL = 2
+/** minimum pause before the computer's move shows, so it never lands in the player's frame */
+const MIN_REPLY_MS = 300
 
 function onlyKings(pos: Position): boolean {
   return pos.board.every((p) => !p || p.type === 'k')
@@ -47,6 +60,8 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   const [flipped, setFlipped] = useState(false)
   const [game, setGame] = useState<Game>(() => newGame('r', 0))
   const depth = useRef<1 | 2>(2)
+  // the on-device engine failed to start: the easy bot (landing/bot.ts) plays instead
+  const [easyFallback, setEasyFallback] = useState(false)
   const humanMoves = useRef(0)
   const doneFor = useRef(-1)
   const startedFor = useRef(-1)
@@ -72,18 +87,48 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   const endView = useGameEndView({ positions: game.positions, moves: game.moves, ply: game.moves.length, end, locale, text: endText })
   useGameSounds({ gameKey: game.id, positions: game.positions, moves: game.moves, live: !result, end })
 
-  // Easy bot: answers after a short pause so its move is visible.
+  useEffect(() => {
+    if (mode === 'bot' && !easyFallback) preloadEngine()
+  }, [mode, easyFallback])
+
+  // The computer: the on-device engine, or (it could not start) the easy bot. Answers after a short pause.
   useEffect(() => {
     if (!botTurn) return
-    const timer = window.setTimeout(() => {
-      const t0 = performance.now()
-      const move = botMove(current, { depth: depth.current })
-      if (performance.now() - t0 > 200) depth.current = 1
-      if (!move) return
+    let cancelled = false
+    let timer = 0
+    const play = (move: Move) => {
+      if (cancelled) return
       setGame((g) => (g.id !== game.id || g.positions.length !== game.positions.length ? g : { ...g, positions: [...g.positions, applyMove(current, move)], moves: [...g.moves, move] }))
-    }, 300 + Math.random() * 200)
-    return () => window.clearTimeout(timer)
-  }, [botTurn, current, game.id, game.positions.length])
+    }
+    const easy = () => {
+      timer = window.setTimeout(() => {
+        const t0 = performance.now()
+        const move = botMove(current, { depth: depth.current })
+        if (performance.now() - t0 > 200) depth.current = 1
+        if (move) play(move)
+      }, 300 + Math.random() * 200)
+    }
+    if (easyFallback) easy()
+    else {
+      const t0 = performance.now()
+      deviceMove(START_FEN, game.moves.map(moveToICCS), GUEST_ENGINE_LEVEL)
+        .then((res) => {
+          const move = moveFromICCS(res.bestMove)
+          if (!isLegal(current, move)) throw new Error(`illegal engine move ${res.bestMove}`)
+          const wait = MIN_REPLY_MS + Math.random() * 200 - (performance.now() - t0)
+          timer = window.setTimeout(() => play(move), Math.max(0, wait))
+        })
+        .catch((err) => {
+          if (cancelled || err instanceof EngineCancelled) return
+          setEasyFallback(true) // the effect runs again with the easy bot
+        })
+    }
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      if (!easyFallback) cancelDeviceSearch() // undo / new game while it thinks: its answer is not wanted
+    }
+  }, [botTurn, current, easyFallback, game.id, game.moves, game.positions.length])
 
   useEffect(() => {
     if (!result || doneFor.current === game.id) return
@@ -178,6 +223,12 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
       {createPortal(
         <>
           <p className={`pub-turn${result ? ' is-result' : ''}`} aria-live="polite">{turnLine}</p>
+          {mode === 'bot' && !easyFallback && (
+            <p className="pub-engine" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', margin: '0.25rem 0' }}>
+              <OnDeviceBadge locale={locale} />
+              {botTurn && <EngineLoadingNote locale={locale} />}
+            </p>
+          )}
           <div className="pub-controls">
             {result ? (
               <>
@@ -192,6 +243,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
             <SoundToggle />
           </div>
           <EndCards view={endView} text={endText} />
+          {mode === 'bot' && !easyFallback && <EngineLicence locale={locale} className="pub-engine-licence" />}
         </>,
         liveEl,
       )}

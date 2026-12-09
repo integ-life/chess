@@ -18,6 +18,7 @@ import { engineStatus } from '../review/labels'
 import { STORED_PLAYER, displayGameTitle, moveCountLabel, resultLabel, sideName } from '../play/playLabels'
 import MoveList from '../components/MoveList'
 import { useAnalysis } from '../api/analysis'
+import { OnDeviceBadge } from '../engine/EngineUi'
 import { gameStatus } from '../chess/movegen'
 import { fromFEN } from '../chess/fen'
 import { moveFromICCS, moveToDisplay } from '../chess/notation'
@@ -100,6 +101,7 @@ export function ViewerBoard({
                   {status.busy && <span className="mr-1 inline-block animate-spin" aria-hidden="true">◌</span>}
                   {status.text}
                   {engineText && <span className="text-gray-400"> · {fillMessage(rt.engineName, { name: engineText })}</span>}
+                  {analysis.onDevice && <OnDeviceBadge locale={locale} className="ml-2 align-middle" />}
                 </span>
               </div>
             )}

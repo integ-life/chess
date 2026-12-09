@@ -1,0 +1,31 @@
+On-device chess engine for chess.integ.life
+===========================================
+
+The "On-device engine" that plays against you on chess.integ.life (games vs the computer, the guest
+board on /play/ and offline play) is Stockfish 19, compiled to WebAssembly by the Stockfish.js project.
+It runs in your browser, in a Web Worker; nothing is sent to a server.
+
+Files in this folder (unmodified, from the npm package stockfish@19.0.1):
+  stockfish-19-lite-single.js     28,230 bytes   Emscripten glue + UCI loop (single-threaded build)
+  stockfish-19-lite-single.wasm   1,845,971 bytes  engine + embedded "lite" NNUE network (nn-61e7af4bb97d)
+  Copying.txt                      GNU General Public License, version 3
+
+Licence
+  Stockfish and Stockfish.js are free software, licensed under the GNU General Public License v3
+  (GPLv3). See Copying.txt in this folder. You may redistribute and/or modify them under its terms.
+
+Corresponding source
+  Stockfish.js 19.0.1 (the exact build shipped here, including the Emscripten glue and build script):
+    https://github.com/nmrugg/stockfish.js/tree/v19.0.1
+  Stockfish (upstream engine), release 19:
+    https://github.com/official-stockfish/Stockfish/tree/sf_19
+  Lite network nn-61e7af4bb97d by Chris Bao (sscg13):
+    https://tests.stockfishchess.org/nns?network_name=nn-61e7af4bb97d
+
+Copyright
+  Stockfish (c) T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors
+  (see https://github.com/official-stockfish/Stockfish/blob/sf_19/AUTHORS).
+  Stockfish.js (c) 2026 Chess.com, LLC; Nathan Rugg and contributors.
+
+The rest of chess.integ.life talks to the engine only through the UCI protocol (postMessage text
+commands) and is not a derivative of it.

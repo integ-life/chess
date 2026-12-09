@@ -81,6 +81,9 @@ export default defineConfig({
       workbox: {
         // Browser engine assets require explicit size consent and must never be silently precached.
         globIgnores: ['**/app-version.json', '**/engine-lab/**'],
+        // The on-device engine (public/stockfish/<version>/: ~28 KB js + 1.8 MB wasm, GPLv3 notice) is
+        // precached, so games vs the computer work offline after the first visit (2026-12-09).
+        globPatterns: ['**/*.{js,wasm,css,html}', 'stockfish/**/*.txt'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -89,6 +92,24 @@ export default defineConfig({
         // /play/ is its own document (guest board + its own metadata); never answer it with index.html.
         navigateFallbackDenylist: [/^\/api\//, /^\/play\//],
         runtimeCaching: [
+          {
+            // /play/ (guest board) is written after the precache manifest: keep the last copy for offline visits.
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && /^\/play\/?$/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'chess-play-page',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 4 },
+              // never visited while online under this worker: the precached app shell still boots (signed-in Play)
+              // (runs in the service worker; typed loosely because this config compiles without DOM types)
+              plugins: [{
+                handlerDidError: async () => {
+                  const cs = (globalThis as unknown as { caches: { match: (url: string, o: object) => Promise<Response | undefined> } }).caches
+                  return (await cs.match('index.html', { ignoreSearch: true })) ?? (await cs.match('/index.html', { ignoreSearch: true }))
+                },
+              }],
+            },
+          },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkOnly',

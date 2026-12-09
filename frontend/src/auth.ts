@@ -24,16 +24,41 @@ function tokenStorage(): Storage | null {
   return typeof localStorage === 'undefined' ? null : localStorage
 }
 
+// The last confirmed user for the stored token (2026-12-09): a cold start without a connection keeps the
+// player signed in, so Play (on-device engine) and the local library work offline.
+const cachedUserKey = 'chess.auth.user'
+
+export function readCachedUser(storage: Pick<Storage, 'getItem'> | null, token: string | null): AuthUser | null {
+  if (!storage || !token) return null
+  try {
+    const o = JSON.parse(storage.getItem(cachedUserKey) ?? 'null') as { token?: string; user?: AuthUser } | null
+    return o && o.token === token && o.user && typeof o.user.id === 'number' ? o.user : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedUser(token: string | null, user: AuthUser | null) {
+  try {
+    if (token && user) tokenStorage()?.setItem(cachedUserKey, JSON.stringify({ token, user }))
+    else tokenStorage()?.removeItem(cachedUserKey)
+  } catch {
+    // storage blocked: no offline sign-in, as before
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   token: tokenStorage()?.getItem(tokenKey) ?? null,
   user: null,
   ready: false,
   setSession: (token, user) => {
     tokenStorage()?.setItem(tokenKey, token)
+    writeCachedUser(token, user)
     set({ token, user, ready: true })
   },
   clearSession: () => {
     tokenStorage()?.removeItem(tokenKey)
+    writeCachedUser(null, null)
     set({ token: null, user: null, ready: true })
   },
 }))
@@ -60,6 +85,7 @@ export async function loadCurrentUser(): Promise<void> {
       sessionStorage.removeItem(unifiedLoginMarker)
     }
     const user = await request<AuthUser>('/auth/me')
+    writeCachedUser(token, user)
     useAuthStore.setState({ user, ready: true })
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
@@ -67,7 +93,8 @@ export async function loadCurrentUser(): Promise<void> {
       useAuthStore.getState().clearSession()
       return
     }
-    useAuthStore.setState({ ready: true })
+    // no connection (or the server is down): keep the last confirmed user for this token
+    useAuthStore.setState({ ready: true, user: readCachedUser(tokenStorage(), token) })
   }
 }
 

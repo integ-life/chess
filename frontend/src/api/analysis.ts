@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { authToken } from '../auth'
 import type { EngineConfig } from './client'
 import { apiUrl } from './client'
+import { cancelDeviceSearch, deviceAnalyze } from '../engine/localEngine'
+import { EngineCancelled } from '../engine/uci'
+
+/** Shown as the engine name when the on-device engine analyses. */
+export const DEVICE_ENGINE: EngineConfig = { name: 'Stockfish 19 lite (WASM)', protocol: 'uci' }
+/** No line from the server within this time: the on-device engine takes over (2026-12-09). */
+export const SERVER_SLOW_MS = 4000
+const DEVICE_ANALYSIS_MS = 8000
 
 export interface AnalysisState {
   depth: number
@@ -11,6 +19,8 @@ export interface AnalysisState {
   engine?: EngineConfig
   pending: boolean
   error: boolean
+  /** the on-device engine is analysing (offline, or the server failed / was slow) */
+  onDevice?: boolean
 }
 
 interface AnalysisEvent {
@@ -43,6 +53,7 @@ export function parseSSEChunk(buffer: string, chunk: string): { events: string[]
 }
 
 // 带 Bearer token 读取 SSE；fen 变化或卸载时 AbortController 会取消后端搜索。
+// Offline, or when the server fails or sends nothing for SERVER_SLOW_MS, the on-device engine analyses instead.
 export function useAnalysis(fen: string | null): AnalysisState {
   const [state, setState] = useState<AnalysisState>(idle)
   const abortRef = useRef<AbortController | null>(null)
@@ -55,10 +66,32 @@ export function useAnalysis(fen: string | null): AnalysisState {
       return
     }
     setState({ ...idle, pending: true })
+    let deviceStarted = false
+    let gotServerLine = false
+    let slowTimer: ReturnType<typeof setTimeout> | undefined
+    let controller: AbortController | null = null
+    const runDevice = () => {
+      if (deviceStarted || gotServerLine) return
+      deviceStarted = true
+      controller?.abort()
+      setState({ ...idle, pending: true, onDevice: true, engine: DEVICE_ENGINE })
+      deviceAnalyze(fen, (info) => {
+        setState({ depth: info.depth, scoreCp: info.scoreCp, scoreMate: info.scoreMate, pv: info.pv, engine: DEVICE_ENGINE, pending: true, error: false, onDevice: true })
+      }, DEVICE_ANALYSIS_MS)
+        .then(() => setState((current) => ({ ...current, pending: false })))
+        .catch((err) => {
+          if (err instanceof EngineCancelled) return
+          setState((current) => ({ ...current, pending: false, error: current.depth === 0 }))
+        })
+    }
     const timer = setTimeout(() => {
-      const controller = new AbortController()
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return runDevice()
+      controller = new AbortController()
       abortRef.current = controller
+      const serverController = controller
+      slowTimer = setTimeout(() => { if (!gotServerLine) runDevice() }, SERVER_SLOW_MS)
       void (async () => {
+        const controller = serverController
         try {
           const token = authToken()
           const res = await fetch(apiUrl(`/engine/analyze?fen=${encodeURIComponent(fen)}`), {
@@ -81,9 +114,11 @@ export function useAnalysis(fen: string | null): AnalysisState {
               const data = JSON.parse(raw) as AnalysisEvent
               if (data.done) {
                 done = true
+                clearTimeout(slowTimer)
                 setState((current) => ({ ...current, engine: data.engine ?? current.engine, pending: false }))
                 break
               }
+              gotServerLine = true
               setState({
                 depth: data.depth,
                 scoreCp: data.scoreCp,
@@ -95,9 +130,14 @@ export function useAnalysis(fen: string | null): AnalysisState {
               })
             }
           }
-          if (!done) setState((current) => ({ ...current, pending: false, error: current.depth === 0 }))
+          if (!done) {
+            if (!gotServerLine) return runDevice()
+            setState((current) => ({ ...current, pending: false, error: current.depth === 0 }))
+          }
         } catch {
           if (!controller.signal.aborted) {
+            // the server failed before sending a line: the on-device engine analyses instead
+            if (!gotServerLine) return runDevice()
             setState((current) => ({ ...current, pending: false, error: current.depth === 0 }))
           }
         }
@@ -105,8 +145,10 @@ export function useAnalysis(fen: string | null): AnalysisState {
     }, 300)
     return () => {
       clearTimeout(timer)
+      clearTimeout(slowTimer)
       abortRef.current?.abort()
       abortRef.current = null
+      if (deviceStarted) cancelDeviceSearch()
     }
   }, [fen])
 

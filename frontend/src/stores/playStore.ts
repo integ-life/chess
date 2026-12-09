@@ -12,16 +12,41 @@ import { lineToVariationTree } from '../qipu/tree'
 import { gameComplete, gameStart } from '../analytics'
 import { botMove } from '../landing/bot'
 import { STORED_OFFLINE_BOT, STORED_PLAYER, storedBotName } from '../play/playLabels'
+import { cancelDeviceSearch, deviceMove } from '../engine/localEngine'
+import { EngineCancelled } from '../engine/uci'
 
 export type PlayMode = 'hotseat' | 'ai'
+
+/**
+ * Who plays the computer's moves in a local game (2026-12-09):
+ * device = Stockfish WASM in a Web Worker (default, works offline); server = chess-api's engine
+ * (only when the device engine cannot start); easy = the small in-browser bot (landing/bot.ts),
+ * when neither is available. Rated / online games never come through here.
+ */
+export type EngineKind = 'device' | 'server' | 'easy'
+
+/** Why the game is not on the device engine, for the UI note. */
+export type EngineNote = 'fallbackServer' | 'fallbackEasy' | null
 
 export interface PlayConfig {
   mode: PlayMode
   aiLevel: number
   playerColor: Color
-  /** play the in-browser easy bot (landing/bot.ts) instead of the server engine, e.g. offline */
+  /** the easy bot plays (landing/bot.ts); kept in step with `engine === 'easy'` for saved games and labels */
   localBot?: boolean
+  /** absent (older saved games): the device engine, or the easy bot when `localBot` is set */
+  engine?: EngineKind
 }
+
+export function engineOf(config: Pick<PlayConfig, 'engine' | 'localBot'>): EngineKind {
+  return config.engine ?? (config.localBot ? 'easy' : 'device')
+}
+
+/** The config with its computer opponent switched to `engine` (localBot follows). */
+export function withEngine(config: PlayConfig, engine: EngineKind): PlayConfig {
+  return { ...config, engine, localBot: engine === 'easy' }
+}
+
 
 export interface PlayStartOptions {
   initialFen?: string
@@ -75,6 +100,8 @@ interface PlayState {
   config: PlayConfig
   thinking: boolean
   engineError: string | null
+  /** the game left the device engine (it could not start): shown as a note */
+  engineNote: EngineNote
   // the engine's latest evaluation, from White's side
   lastScore: Score | null
   // game counter, used to drop stale engine replies
@@ -103,6 +130,7 @@ function initial(initialFen = START_FEN) {
     draftPersisted: false,
     thinking: false,
     engineError: null as string | null,
+    engineNote: null as EngineNote,
     lastScore: null as Score | null,
   }
 }
@@ -204,8 +232,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
     reportEnd(gameId, get().config, get().positions, get().moves.length)
   }
 
-  async function localBotTurn(gameId: number, request: number) {
-    await new Promise((r) => setTimeout(r, LOCAL_BOT_DELAY_MS))
+  async function localBotTurn(gameId: number, request: number, waitMs = LOCAL_BOT_DELAY_MS) {
+    if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs))
     if (get().gameId !== gameId || request !== aiRequest || !aiTurn()) return
     const m = botMove(current())
     if (!m) {
@@ -215,12 +243,50 @@ export const usePlayStore = create<PlayState>((set, get) => {
     applyBotMove(gameId, m, null)
   }
 
+  const stale = (gameId: number, request: number) => get().gameId !== gameId || request !== aiRequest
+
+  function switchEngine(engine: EngineKind, note: EngineNote) {
+    set((s) => ({ config: withEngine(s.config, engine), engineNote: note }))
+  }
+
+  async function deviceTurn(gameId: number, request: number) {
+    const t0 = Date.now()
+    const { initialFen, moves, config } = get()
+    try {
+      const res = await deviceMove(initialFen, moves.map(moveToICCS), config.aiLevel)
+      if (stale(gameId, request)) return
+      const m = moveFromICCS(res.bestMove)
+      if (!isLegal(current(), m)) throw new Error(`illegal engine move ${res.bestMove}`)
+      // shallow levels answer at once: keep a short pause so the move does not land in the player's frame
+      const wait = LOCAL_BOT_DELAY_MS - (Date.now() - t0)
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+      if (stale(gameId, request) || !aiTurn()) return
+      applyBotMove(gameId, m, { cp: res.scoreCp, mate: res.scoreMate })
+    } catch (err) {
+      if (err instanceof EngineCancelled || stale(gameId, request)) return
+      // the device engine could not start (or broke): the server engine, or offline the easy bot
+      if (offlineNow()) {
+        switchEngine('easy', 'fallbackEasy')
+        return localBotTurn(gameId, request)
+      }
+      switchEngine('server', 'fallbackServer')
+      return serverTurn(gameId, request)
+    }
+  }
+
   async function maybeRequestAI() {
     if (!aiTurn() || lineStatus(get().positions) !== 'ongoing') return
     const { gameId, config } = get()
     const request = ++aiRequest
     set({ thinking: true, engineError: null })
-    if (config.localBot) return localBotTurn(gameId, request)
+    const engine = engineOf(config)
+    if (engine === 'easy') return localBotTurn(gameId, request)
+    if (engine === 'device') return deviceTurn(gameId, request)
+    return serverTurn(gameId, request)
+  }
+
+  async function serverTurn(gameId: number, request: number) {
+    const { config } = get()
     try {
       const res = await requestEngineMove(toFEN(current()), config.aiLevel)
       if (get().gameId !== gameId || request !== aiRequest) return // new game or taken back: drop the reply
@@ -230,8 +296,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
     } catch (err) {
       if (get().gameId !== gameId || request !== aiRequest) return
       if (offlineNow()) {
-        // the connection dropped mid-game: the offline bot finishes it
-        set((s) => ({ config: { ...s.config, localBot: true } }))
+        // the connection dropped mid-game (the device engine had already failed): the easy bot finishes it
+        switchEngine('easy', 'fallbackEasy')
         return localBotTurn(gameId, request)
       }
       set({ thinking: false, engineError: err instanceof Error ? err.message : String(err) })
@@ -240,9 +306,10 @@ export const usePlayStore = create<PlayState>((set, get) => {
 
   return {
     ...initial(),
-    config: { mode: 'ai', aiLevel: 3, playerColor: 'r' },
+    config: { mode: 'ai', aiLevel: 3, playerColor: 'r', engine: 'device' },
     gameId: 0,
     start: (config, options = {}) => {
+      cancelDeviceSearch()
       const now = Date.now()
       const initialFen = options.initialFen ?? START_FEN
       set((s) => ({
@@ -275,6 +342,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
       if (get().moves.length === 0) return
       if (get().thinking) {
         aiRequest++ // drop the reply the computer is working on
+        cancelDeviceSearch()
         set({ thinking: false })
       }
       get().undo()
@@ -296,8 +364,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
       void syncDraft()
     },
     resume: (game) => {
-      // offline now: the in-browser bot finishes the game; a game that already used it keeps it
-      const config: PlayConfig = { ...game.config, localBot: !!game.config.localBot || offlineNow() }
+      // the device engine continues every interrupted game (it falls back to the server / easy bot by itself)
+      const config: PlayConfig = withEngine(game.config, 'device')
       set((s) => ({
         ...initial(game.initialFen),
         positions: game.positions,

@@ -32,8 +32,12 @@ import { bookAlternatives, openingChipState } from '../opening/chipState'
 import { useOpeningTrace } from '../opening/useOpeningTrace'
 import { endStatusLine } from '../play/endCopy'
 import { labFixture, type LabView } from '../dev/mateLab'
-import { usePlayStore } from '../stores/playStore'
+import { engineOf, usePlayStore, withEngine } from '../stores/playStore'
 import type { PlayConfig } from '../stores/playStore'
+import { preloadEngine } from '../engine/localEngine'
+import { engineMessages } from '../engine/engineI18n'
+import { EngineLicence, EngineLoadingNote, OnDeviceBadge } from '../engine/EngineUi'
+import type { Locale } from '../i18n'
 import { useAuthStore } from '../auth'
 import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
@@ -171,10 +175,14 @@ function OnlineClockBar({ match, text }: { match: OnlineMatch; text: PlayText })
 }
 
 /** The bot's side of the board in a local game: its name, and a steady "thinking" pill (P2-12). */
-function BotStrip({ name, thinking, text }: { name: string; thinking: boolean; text: PlayText }) {
+function BotStrip({ name, thinking, text, onDevice, locale }: { name: string; thinking: boolean; text: PlayText; onDevice: boolean; locale: Locale }) {
   return (
     <div className="mb-2 flex h-8 items-center justify-between gap-2 text-sm" data-testid="bot-strip">
-      <span className="truncate font-medium text-amber-950">{name}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate font-medium text-amber-950">{name}</span>
+        {onDevice && <OnDeviceBadge locale={locale} />}
+      </span>
+      {thinking && onDevice && <EngineLoadingNote locale={locale} className="ml-auto" />}
       {thinking && (
         <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900" role="status">
           <span className="inline-flex gap-0.5" aria-hidden="true">
@@ -193,7 +201,7 @@ export default function PlayPage() {
   const { locale } = useI18n()
   const text = playMessages[locale]
   const {
-    positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, takeBack, saveDraft,
+    positions, moves, initialFen, config, thinking, engineError, engineNote, lastScore, start, playUser, undo, takeBack, saveDraft,
     draftGameId, draftTitle, draftPublic, draftPersisted, gameId: localGameId,
   } = usePlayStore()
   const [draft, setDraft] = useState<PlayConfig>(config)
@@ -257,6 +265,12 @@ export default function PlayPage() {
     if (!onlineMatch?.roomCode) return ''
     return `${window.location.origin}${window.location.pathname}#/play?room=${onlineMatch.roomCode}`
   }, [onlineMatch?.roomCode])
+
+  // the vs-computer board is up: start the on-device engine now, so the first reply does not wait for it
+  const wantsEngine = !onlineMatch && (localGameStarted ? config.mode : draft.mode) === 'ai'
+  useEffect(() => {
+    if (wantsEngine) preloadEngine()
+  }, [wantsEngine])
 
   useEffect(() => {
     if (attemptedResume.current || !online || onlineMatch || localGameStarted) return
@@ -383,14 +397,14 @@ export default function PlayPage() {
   useEffect(() => {
     if (!continuationFen || !continuationTurn || startedContinuation.current === continuationKey) return
     startedContinuation.current = continuationKey
-    const nextDraft: PlayConfig = { ...config, mode: 'ai', playerColor: continuationTurn, localBot: !online }
+    const nextDraft: PlayConfig = withEngine({ ...config, mode: 'ai', playerColor: continuationTurn }, 'device')
     setDraft(nextDraft)
     setLocalGameStarted(true)
     start(nextDraft, {
       initialFen: continuationFen,
       draftTitle: defaultGameTitle({ kind: 'continued', mode: 'ai', aiLevel: nextDraft.aiLevel, at: Date.now(), locale }, textRef.current),
     })
-  }, [config, continuationFen, continuationKey, continuationTurn, locale, online, start])
+  }, [config, continuationFen, continuationKey, continuationTurn, locale, start])
 
   useEffect(() => {
     if (!saveBranch || !continuationExploreId || !continuationNodeId || moves.length === 0) return
@@ -433,7 +447,8 @@ export default function PlayPage() {
   }
 
   function startLocalGame(next: PlayConfig = draft) {
-    const cfg: PlayConfig = { ...next, localBot: next.mode === 'ai' && !online }
+    // vs computer runs on the device engine (Stockfish WASM); it falls back to the server / easy bot by itself
+    const cfg: PlayConfig = withEngine(next, 'device')
     setOnlineMatch(null)
     setOnlineError(null)
     setLocalGameStarted(true)
@@ -650,7 +665,8 @@ export default function PlayPage() {
     : onlineMatch
       ? onlineMatch.playerColor === 'b'
       : config.mode === 'ai' && config.playerColor === 'b'
-  const botName = config.localBot ? text.offlineBot : fillMessage(text.computerLevel, { n: config.aiLevel })
+  const engineKind = engineOf(config)
+  const botName = engineKind === 'easy' ? text.offlineBot : fillMessage(text.computerLevel, { n: config.aiLevel })
   const saveLabel = draftPersisted ? text.renameShare : text.saveGame
 
   const tabClass = (value: PlayTab) =>
@@ -681,13 +697,9 @@ export default function PlayPage() {
           </button>
         ))}
       </div>
-      {draft.mode === 'ai' && !online && (
-        <p className="rounded-md bg-gray-100 p-2 text-xs text-gray-600">{text.offlineBotNote}</p>
-      )}
       {draft.mode === 'ai' && (
         <>
-          {online && (
-            <label className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
               <span className="whitespace-nowrap text-gray-600">{text.difficulty} {draft.aiLevel}</span>
               <input
                 type="range"
@@ -698,7 +710,6 @@ export default function PlayPage() {
                 className="w-full accent-amber-700"
               />
             </label>
-          )}
           <div className="flex items-center gap-2">
             <span className="text-gray-600">{text.playAs}</span>
             {(['r', 'b'] as const).map((c) => (
@@ -719,6 +730,12 @@ export default function PlayPage() {
         </>
       )}
       <BlunderWarningSetting />
+      {draft.mode === 'ai' && (
+        <div className="flex flex-col gap-1">
+          <OnDeviceBadge locale={locale} className="self-start" />
+          <EngineLicence locale={locale} />
+        </div>
+      )}
       <button
         className="rounded-md bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800"
         onClick={() => startLocalGame()}
@@ -1007,6 +1024,9 @@ export default function PlayPage() {
       {onlineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.onlineError, { error: onlineError })}</p>}
       {engineText && <p className="mt-1 text-xs text-gray-500">{fillMessage(text.engineLabel, { name: engineText })}</p>}
       {engineError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.engineError, { error: engineError })}</p>}
+      {!onlineMatch && config.mode === 'ai' && engineNote && (
+        <p className="mt-1 rounded-md bg-gray-100 p-2 text-xs text-gray-600" data-testid="engine-note">{engineMessages[locale][engineNote]}</p>
+      )}
       {saveBranch && !branchError && <p className="mt-1 text-xs text-gray-500">{text.branchSaving}</p>}
       {branchError && <p className="mt-1 text-xs text-red-600">{fillMessage(text.branchError, { error: branchError })}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1113,7 +1133,7 @@ export default function PlayPage() {
   const top = onlineMatch
     ? <><OpponentAwayBanner match={onlineMatch} text={text} onUpdate={setOnlineMatch} /><OnlineClockBar match={onlineMatch} text={text} /></>
     : !preview && config.mode === 'ai'
-      ? <BotStrip name={botName} thinking={thinking} text={text} />
+      ? <BotStrip name={botName} thinking={thinking} text={text} onDevice={engineKind === 'device'} locale={locale} />
       : null
 
   // a game vs the computer interrupted by a reload / closed tab (play/activeGame.ts)

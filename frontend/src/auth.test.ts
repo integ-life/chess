@@ -68,3 +68,15 @@ describe('return to the lesson after signing in', () => {
     expect(browser.session.getItem('chess.auth.return')).toBeNull()
   })
 })
+
+describe('offline cold start keeps the signed-in user (2026-12-09)', () => {
+  it('reads the cached user only for the same token', async () => {
+    const { readCachedUser } = await import('./auth')
+    const store = new Map<string, string>([['chess.auth.user', JSON.stringify({ token: 't1', user: { id: 7, username: 'amy', createdAt: 0 } })]])
+    const storage = { getItem: (k: string) => store.get(k) ?? null }
+    expect(readCachedUser(storage, 't1')).toMatchObject({ id: 7, username: 'amy' })
+    expect(readCachedUser(storage, 't2')).toBeNull()
+    expect(readCachedUser(storage, null)).toBeNull()
+    expect(readCachedUser({ getItem: () => '{bad json' }, 't1')).toBeNull()
+  })
+})
