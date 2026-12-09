@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Board from '../components/board/Board'
 import { START_FEN, fromFEN } from '../chess/fen'
@@ -8,6 +8,11 @@ import { opposite } from '../chess/types'
 import { gameComplete, gameStart, trackEvent } from '../analytics'
 import type { LandingCopy, LandingKey } from './copy'
 import { botMove } from './bot'
+import { EndBoardOverlays, EndCards } from '../components/GameStage'
+import { useGameEndView } from '../play/useGameEndView'
+import { resolveGameEnd } from '../chess/gameEnd'
+import { useI18n } from '../i18n'
+import { playMessages } from '../playI18n'
 
 type Mode = 'bot' | 'two'
 interface Game { positions: Position[]; moves: Move[]; human: Color; id: number }
@@ -44,6 +49,19 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   const result = resultKey(current, mode, game.human)
   const botTurn = mode === 'bot' && !result && current.turn !== game.human
   const lastMove = game.moves[game.moves.length - 1] ?? null
+  const { locale } = useI18n()
+  const end = useMemo(
+    () => resolveGameEnd(gameStatus(current), current.turn, game.moves.length, lastMove, null, mode === 'bot' ? game.human : null),
+    [current, game.moves.length, lastMove, mode, game.human],
+  )
+  // card headlines stay the landing's own p.res* strings (design §8.2); the rest comes from playI18n
+  const endText = useMemo(() => ({
+    ...playMessages[locale],
+    checkmate: copy['p.checkmate'], checkmateWin: copy['p.resWin'], checkmateLoss: copy['p.resLoss'],
+    checkmateNeutral: end?.winner === 'b' ? copy['p.resBlack'] : copy['p.resWhite'], stalemateDraw: copy['p.resStalemate'],
+    patternSee: copy['p.patternSee'], patternReplay: copy['p.patternReplay'],
+  }), [copy, end?.winner, locale])
+  const endView = useGameEndView({ positions: game.positions, moves: game.moves, ply: game.moves.length, end, locale, text: endText })
 
   // Easy bot: answers after a short pause so its move is visible.
   useEffect(() => {
@@ -129,14 +147,21 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
         modesEl,
       )}
       {createPortal(
-        <Board
-          position={current}
-          lastMove={lastMove}
-          moveColor={!result && !botTurn ? current.turn : undefined}
-          onMove={onMove}
-          flipped={flipped}
-          label={copy['c.boardAria']}
-        />,
+        <div className="relative" onPointerDown={endView.moment.phase === 'playing' ? endView.moment.skip : undefined}>
+          <Board
+            position={current}
+            lastMove={lastMove}
+            moveColor={!result && !botTurn ? current.turn : undefined}
+            onMove={onMove}
+            flipped={flipped}
+            label={copy['c.boardAria']}
+            animateMoves
+            focus={endView.focus}
+            focusAnimate={endView.moment.patternAnimate}
+            stillKing={end?.kind === 'stalemate' ? endView.king : null}
+          />
+          <EndBoardOverlays view={endView} flipped={flipped} text={endText} />
+        </div>,
         boardEl,
       )}
       {createPortal(
@@ -154,6 +179,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
             <button className="pub-btn pub-btn--ghost" type="button" onClick={undo} disabled={!canUndo}>{copy['p.undo']}</button>
             <button className="pub-btn pub-btn--ghost" type="button" aria-pressed={flipped} onClick={() => setFlipped((f) => !f)}>{copy['p.flip']}</button>
           </div>
+          <EndCards view={endView} text={endText} />
         </>,
         liveEl,
       )}

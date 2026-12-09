@@ -20,21 +20,25 @@ import { syncNow, useSyncStore } from '../offline/syncQueue'
 import { fromFEN } from '../chess/fen'
 import { makeMove } from '../chess/position'
 import { moveFromICCS, moveToICCS } from '../chess/notation'
-import Board from '../components/board/Board'
 import MoveList from '../components/MoveList'
+import GameStage from '../components/GameStage'
+import { useGameEndView } from '../play/useGameEndView'
+import OpeningChip from '../components/OpeningChip'
+import { bookAlternatives, openingChipState } from '../opening/chipState'
+import { useOpeningTrace } from '../opening/useOpeningTrace'
+import { endStatusLine } from '../play/endCopy'
+import { labFixture, type LabView } from '../dev/mateLab'
 import { usePlayStore } from '../stores/playStore'
 import type { PlayConfig } from '../stores/playStore'
 import { useAuthStore } from '../auth'
 import { appendLineToNode } from '../stores/exploreStore'
 import type { VariationTree } from '../stores/exploreStore'
 import { gameStatus } from '../chess/movegen'
-import { resolveGameEnd, resultFromPosition, type GameEnd } from '../chess/gameEnd'
-import type { Position } from '../chess/types'
+import { resolveGameEnd, resultFromPosition } from '../chess/gameEnd'
 import { moveToChinese } from '../chess/notation'
 import { useI18n } from '../i18n'
-import { playMessages, type PlayMessages } from '../playI18n'
+import { playMessages, type PlayText } from '../playI18n'
 
-const COLOR_NAME = { r: '红方', b: '黑方' } as const
 type PlayTab = 'game' | 'history'
 type HistoryScope = 'mine' | 'public'
 const TIME_OPTIONS = [3, 5, 10, 15, 30] as const
@@ -129,29 +133,6 @@ function matchWinnerColor(match: OnlineMatch): 'r' | 'b' | null {
   return null
 }
 
-// The kind comes from resolveGameEnd: 将死 only for a real local checkmate, stalemate is a draw,
-// an unknown end is "Game over". The win/resign/timeout phrases are still the pre-existing Chinese
-// strings; the UI round moves them to playI18n (design §8.2).
-function endText(end: GameEnd | null, text: PlayMessages): string {
-  if (!end) return text.gameOver
-  const winnerText = end.winner ? `${COLOR_NAME[end.winner]}胜` : ''
-  switch (end.kind) {
-    case 'checkmate': return `${winnerText}（将死）`
-    case 'stalemate': return text.stalemateDraw
-    case 'resign':
-      if (end.viewer === 'winner') return '对手已认输，你获胜'
-      if (end.viewer === 'loser') return '你已认输，对手获胜'
-      return end.winner ? `${winnerText}（认输）` : text.gameOver
-    case 'timeout': return end.winner ? `${winnerText}（超时）` : text.gameOver
-    case 'draw-agreement': return text.drawAgreed
-    default: return text.gameOver
-  }
-}
-
-function onlineResultText(match: OnlineMatch, finalPos: Position, finalPly: number, text: PlayMessages) {
-  return endText(resolveGameEnd(gameStatus(finalPos), finalPos.turn, finalPly, null, match, match.playerColor || null), text)
-}
-
 async function notifyOpponentResigned(match: OnlineMatch) {
   if (match.resultReason !== 'resign' || matchWinnerColor(match) !== match.playerColor) return
   await showGameNotification('对手已认输', {
@@ -161,7 +142,7 @@ async function notifyOpponentResigned(match: OnlineMatch) {
   })
 }
 
-function OnlineClockBar({ match }: { match: OnlineMatch }) {
+function OnlineClockBar({ match, text }: { match: OnlineMatch; text: PlayText }) {
   const redActive = match.status === 'active' && match.turn === 'r' && !match.botThinking
   const blackActive = match.status === 'active' && match.turn === 'b' && !match.botThinking
   const clockClass = (active: boolean, color: 'r' | 'b') =>
@@ -176,36 +157,12 @@ function OnlineClockBar({ match }: { match: OnlineMatch }) {
   return (
     <div className="mb-2 flex gap-2 text-sm">
       <div className={clockClass(redActive, 'r')}>
-        <span className="truncate font-medium">红方：{match.redPlayer || '红方'}</span>
+        <span className="truncate font-medium">{text.white}: {match.redPlayer || text.white}</span>
         <span className="ml-2 shrink-0 font-mono text-lg font-bold">{formatClock(match.redTimeMs)}</span>
       </div>
       <div className={clockClass(blackActive, 'b')}>
-        <span className="truncate font-medium">黑方：{match.blackPlayer || '等待中'}</span>
+        <span className="truncate font-medium">{text.black}: {match.blackPlayer || '…'}</span>
         <span className="ml-2 shrink-0 font-mono text-lg font-bold">{formatClock(match.blackTimeMs)}</span>
-      </div>
-    </div>
-  )
-}
-
-function OnlineGameResultOverlay({
-  match,
-  finalPos,
-  finalPly,
-  text,
-}: {
-  match: OnlineMatch
-  finalPos: Position
-  finalPly: number
-  text: PlayMessages
-}) {
-  if (match.status !== 'finished') return null
-  return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div className="max-w-[80%] rounded-lg border border-amber-300 bg-white/95 px-5 py-4 text-center shadow-lg">
-        <div className="text-lg font-bold text-amber-950">{onlineResultText(match, finalPos, finalPly, text)}</div>
-        {match.resultReason === 'resign' && (
-          <div className="mt-1 text-sm text-gray-600">对局已结束</div>
-        )}
       </div>
     </div>
   )
@@ -214,7 +171,7 @@ function OnlineGameResultOverlay({
 export default function PlayPage() {
   const { locale } = useI18n()
   const text = playMessages[locale]
-  const { positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo } =
+  const { positions, moves, initialFen, config, thinking, engineError, lastScore, start, playUser, undo, draftGameId } =
     usePlayStore()
   const [draft, setDraft] = useState<PlayConfig>(config)
   const [branchError, setBranchError] = useState<string | null>(null)
@@ -245,7 +202,10 @@ export default function PlayPage() {
   const cancelPendingOnline = useRef(false)
   const attemptedResume = useRef(false)
 
-  const continuationFen = params.get('fen')
+  // Dev-only gate harness (design acceptance shots): ?lab=<fixture>&view=winner|loser|neutral
+  const lab = import.meta.env.DEV ? labFixture(params.get('lab')) : null
+  const labView = (params.get('view') as LabView | null) ?? 'winner'
+  const continuationFen = lab ? null : params.get('fen')
   const roomCodeParam = params.get('room')
   const continuationExploreId = params.get('explore')
   const continuationNodeId = params.get('node')
@@ -268,7 +228,7 @@ export default function PlayPage() {
 
   useEffect(() => {
     if (attemptedResume.current || !online || onlineMatch || localGameStarted) return
-    if (roomCodeParam || continuationFen) return
+    if (roomCodeParam || continuationFen || lab) return
     attemptedResume.current = true
     let cancelled = false
     void resumeOnlineMatch()
@@ -284,7 +244,7 @@ export default function PlayPage() {
     return () => {
       cancelled = true
     }
-  }, [continuationFen, localGameStarted, online, onlineMatch, roomCodeParam])
+  }, [continuationFen, lab, localGameStarted, online, onlineMatch, roomCodeParam])
 
   useEffect(() => {
     if (!onlineMatch || onlineMatch.status !== 'active') return
@@ -367,6 +327,18 @@ export default function PlayPage() {
       cancelled = true
     }
   }, [onlineMatch, roomCodeParam])
+
+  useEffect(() => {
+    if (!lab || startedContinuation.current === continuationKey) return
+    startedContinuation.current = continuationKey
+    const fen = labView === 'loser' && lab.loser ? lab.loser.fen : lab.fen
+    const turn = fromFEN(fen).turn
+    const nextDraft: PlayConfig = labView === 'neutral' ? { ...config, mode: 'hotseat' } : { ...config, mode: 'ai', playerColor: turn }
+    setDraft(nextDraft)
+    setLocalGameStarted(true)
+    start(nextDraft, { initialFen: fen, draftTitle: `lab ${lab.id}` })
+    ;(window as unknown as { __mateLab?: unknown }).__mateLab = { fixture: lab, view: labView }
+  }, [config, continuationKey, lab, labView, start])
 
   useEffect(() => {
     if (!continuationFen || !continuationTurn || startedContinuation.current === continuationKey) return
@@ -572,6 +544,20 @@ export default function PlayPage() {
     () => displayMoves.map((m, i) => moveToChinese(displayPositions[i], m)),
     [displayMoves, displayPositions],
   )
+  const viewerColor = onlineMatch ? onlineMatch.playerColor || null : config.mode === 'ai' ? config.playerColor : null
+  const matchStatus = onlineMatch?.status
+  const matchResult = onlineMatch?.result
+  const matchReason = onlineMatch?.resultReason
+  const end = useMemo(
+    () => resolveGameEnd(status, pos.turn, displayMoves.length, lastMove, matchStatus ? { status: matchStatus, result: matchResult ?? '', resultReason: matchReason } : null, viewerColor),
+    [status, pos.turn, displayMoves.length, lastMove, matchStatus, matchResult, matchReason, viewerColor],
+  )
+  const endView = useGameEndView({ positions: displayPositions, moves: displayMoves, ply: displayMoves.length, end, locale, text })
+  const trace = useOpeningTrace(onlineMatch ? onlineMatch.initialFen : initialFen, displayMoves)
+  // fair play: during a live game against a human the chip shows the name only
+  const chipNameOnly = onlineMatch?.opponentType === 'human' && onlineMatch.status !== 'finished'
+  const chip = openingChipState(trace, displayMoves.length, locale, { nameOnly: chipNameOnly })
+  const chipAlternatives = chip && !chipNameOnly && end ? bookAlternatives(trace, displayPositions, chip.exitPly) : []
 
   const onlineGameOver = onlineMatch?.status === 'finished'
   const gameOver = onlineGameOver || status !== 'ongoing'
@@ -923,19 +909,26 @@ export default function PlayPage() {
       ) : (
       <div className="flex flex-col gap-6 lg:flex-row">
         <div className="w-full max-w-xl">
-          {onlineMatch && <OnlineClockBar match={onlineMatch} />}
-          <div className="relative">
-            <Board
-              position={pos}
-              lastMove={lastMove}
-              moveColor={moveColor}
-              onMove={onlineMatch ? playOnline : playUser}
-              flipped={onlineMatch ? onlineMatch.playerColor === 'b' : config.mode === 'ai' && config.playerColor === 'b'}
-            />
-            {onlineMatch && (
-              <OnlineGameResultOverlay match={onlineMatch} finalPos={pos} finalPly={displayMoves.length} text={text} />
-            )}
-          </div>
+          <GameStage
+            view={endView}
+            text={text}
+            top={onlineMatch ? <OnlineClockBar match={onlineMatch} text={text} /> : null}
+            position={pos}
+            lastMove={lastMove}
+            moveColor={moveColor}
+            onMove={onlineMatch ? playOnline : playUser}
+            flipped={onlineMatch ? onlineMatch.playerColor === 'b' : config.mode === 'ai' && config.playerColor === 'b'}
+            primary={
+              onlineMatch
+                ? onlineSavedGameId && onlineMatch.status === 'finished'
+                  ? { label: text.reviewGame, onClick: () => navigate(`/games/${onlineSavedGameId}?remote=1`) }
+                  : null
+                : config.mode === 'ai' && draftGameId
+                  ? { label: text.reviewGame, onClick: () => navigate(`/games/${draftGameId}`) }
+                  : { label: text.saveGame, onClick: () => void saveGame() }
+            }
+            secondary={{ label: text.newGame, onClick: () => (onlineMatch ? setOnlineMatch(null) : start(config)) }}
+          />
         </div>
 
         <div className="flex w-full flex-col gap-4 lg:w-72">
@@ -950,11 +943,7 @@ export default function PlayPage() {
                 : '正在匹配真人，匹配不到会自动进入人机局...'}
             </p>
           ) : gameOver ? (
-            <p className="font-bold text-red-700">
-              {onlineMatch
-                ? onlineResultText(onlineMatch, pos, displayMoves.length, text)
-                : endText(resolveGameEnd(status, pos.turn, displayMoves.length, lastMove, null, config.mode === 'ai' ? config.playerColor : null), text)}
-            </p>
+            <p className="font-bold text-red-700">{endStatusLine(end, text)}</p>
           ) : thinking || onlineMatch?.botThinking ? (
             <p className="animate-pulse font-medium text-amber-700">{text.engineThinking}</p>
           ) : (
@@ -987,7 +976,7 @@ export default function PlayPage() {
                       onClick={() => navigate(`/games/${onlineSavedGameId}?remote=1`)}
                       type="button"
                     >
-                      回放 / 分析
+                      {text.reviewGame}
                     </button>
                   )}
                 </>
@@ -996,7 +985,7 @@ export default function PlayPage() {
                   className="rounded-md border border-red-300 px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
                   onClick={() => void resignOnline()}
                 >
-                  认输
+                  {text.resign}
                 </button>
               )
             ) : (
@@ -1022,8 +1011,11 @@ export default function PlayPage() {
 
         {/* 着法 */}
         <div className="rounded-lg border border-amber-200 bg-white p-4">
-          <h2 className="mb-2 text-sm font-semibold text-amber-900">{text.moves}</h2>
-          <MoveList moves={movesCN} />
+          <div className="moves-header">
+            <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
+            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} alternatives={chipAlternatives} />
+          </div>
+          <MoveList moves={movesCN} exitPly={chip && !chipNameOnly ? trace?.firstExitPly ?? null : null} />
         </div>
         </div>
       </div>

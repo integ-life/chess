@@ -5,6 +5,14 @@ import { getGame as getRemoteGame } from '../api/client'
 import { getGame as getLocalGame, listExplorations, removeGame } from '../offline/repo'
 import Board from '../components/board/Board'
 import EvalBar from '../components/EvalBar'
+import { EndBoardOverlays, EndCards } from '../components/GameStage'
+import { useGameEndView, type GameEndView } from '../play/useGameEndView'
+import OpeningChip from '../components/OpeningChip'
+import { resolveGameEnd } from '../chess/gameEnd'
+import { bookAlternatives, openingChipState } from '../opening/chipState'
+import { useOpeningTrace } from '../opening/useOpeningTrace'
+import { useI18n } from '../i18n'
+import { fillMessage, playMessages, type PlayText } from '../playI18n'
 import MoveList from '../components/MoveList'
 import { useAnalysis } from '../api/analysis'
 import { gameStatus } from '../chess/movegen'
@@ -27,12 +35,17 @@ export function ViewerBoard({
   moveColor,
   onMove,
   initialFlipped = false,
+  endView,
+  text,
 }: {
   pos: Position
   lastMove: Move | null
   moveColor?: Position['turn']
   onMove?: (m: Move) => void
   initialFlipped?: boolean
+  /** review: the end-of-game moment at the final ply */
+  endView?: GameEndView
+  text?: PlayText
 }) {
   const [analyzing, setAnalyzing] = useState(false)
   const [flipped, setFlipped] = useState(initialFlipped)
@@ -84,7 +97,21 @@ export function ViewerBoard({
           </div>
         )}
       </div>
-      <Board position={pos} lastMove={lastMove} moveColor={moveColor} onMove={onMove} flipped={flipped} />
+      {endView && text ? (
+        <>
+          <div className="relative" onPointerDown={endView.moment.phase === 'playing' ? endView.moment.skip : undefined}>
+            <Board
+              position={pos} lastMove={lastMove} moveColor={moveColor} onMove={onMove} flipped={flipped} animateMoves
+              focus={endView.focus} focusAnimate={endView.moment.patternAnimate}
+              stillKing={endView.end?.kind === 'stalemate' ? endView.king : null}
+            />
+            <EndBoardOverlays view={endView} flipped={flipped} text={text} />
+          </div>
+          <EndCards view={endView} text={text} />
+        </>
+      ) : (
+        <Board position={pos} lastMove={lastMove} moveColor={moveColor} onMove={onMove} flipped={flipped} />
+      )}
     </div>
   )
 }
@@ -111,6 +138,8 @@ export default function ViewerPage() {
   // 当前显示第几步之后的局面（0 = 初始）
   const [step, setStep] = useState(0)
   const navigate = useNavigate()
+  const { locale } = useI18n()
+  const text = playMessages[locale]
   const [params] = useSearchParams()
   const isPublicView = params.get('public') === '1'
   const isRemoteView = isPublicView || params.get('remote') === '1'
@@ -151,6 +180,20 @@ export default function ViewerPage() {
     return { positions, moves, movesCN }
   }, [game])
 
+  // review at the final ply: the end of the game (no server reason here: a resignation stays unlabelled)
+  const atEnd = !!game && moves.length > 0 && step === moves.length
+  const finalPos = positions[moves.length]
+  const end = useMemo(
+    () => (atEnd && finalPos ? resolveGameEnd(gameStatus(finalPos), finalPos.turn, moves.length, moves[moves.length - 1] ?? null, null, null) : null),
+    [atEnd, finalPos, moves],
+  )
+  const endView = useGameEndView({ positions, moves, ply: step, end, mode: 'review', locale, text })
+  const trace = useOpeningTrace(game?.initialFen, moves)
+  const chip = openingChipState(trace, step, locale)
+  const exitPly = trace?.firstExitPly ?? null
+  const alternatives = chip?.exitPly != null ? bookAlternatives(trace, positions, chip.exitPly) : []
+  const exitHint = exitPly !== null && step === exitPly ? bookAlternatives(trace, positions, exitPly) : []
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'ArrowLeft') setStep((s) => Math.max(0, s - 1))
@@ -184,7 +227,7 @@ export default function ViewerPage() {
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
       <div className="w-full max-w-xl">
-        <ViewerBoard pos={pos} lastMove={lastMove} initialFlipped={playerSide === 'b'} />
+        <ViewerBoard pos={pos} lastMove={lastMove} initialFlipped={playerSide === 'b'} endView={endView} text={text} />
       </div>
       <div className="flex w-full flex-col gap-4 lg:w-72">
         <div className="rounded-lg border border-amber-200 bg-white p-4">
@@ -209,6 +252,9 @@ export default function ViewerPage() {
             ))}
           </div>
           <p className="mt-2 text-xs text-gray-400">提示：可用 ← / → 键翻步</p>
+          {exitHint.length > 0 && (
+            <p className="opening-exit-hint">{fillMessage(text.openingExitHint, { moves: exitHint.join(', ') })}</p>
+          )}
           <button
             className="mt-3 w-full rounded-md border border-amber-300 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100"
             onClick={() =>
@@ -248,8 +294,11 @@ export default function ViewerPage() {
           )}
         </div>
         <div className="rounded-lg border border-amber-200 bg-white p-4">
-          <h2 className="mb-2 text-sm font-semibold text-amber-900">着法</h2>
-          <MoveList moves={movesCN} current={step} onSelect={setStep} />
+          <div className="moves-header">
+            <h2 className="text-sm font-semibold text-amber-900">{text.moves}</h2>
+            <OpeningChip key={chip?.info.id ?? 'none'} state={chip} text={text} locale={locale} alternatives={alternatives} onJumpToExit={setStep} />
+          </div>
+          <MoveList moves={movesCN} current={step} onSelect={setStep} exitPly={chip ? exitPly : null} />
         </div>
       </div>
     </div>

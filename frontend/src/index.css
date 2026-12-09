@@ -2186,3 +2186,182 @@ html:not(.has-session):not(.no-public) #root:empty { min-height: 57px; }
   .pub-live { flex: none; }
   .pub-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ── Move animation, checkmate moment, named mates, opening chip (design.md §1, §3.1, §4, §5) ── */
+.chess-last-move { fill: #facc15; opacity: .42; }
+.chess-last-move--land { animation: chess-fade-to 60ms linear both; }
+@keyframes chess-fade-to { from { opacity: 0; } to { opacity: .42; } }
+
+/* slide: the mover is drawn last in the piece layer, so it passes over everything */
+.board-move { animation: board-move-slide var(--ms, 200ms) cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes board-move-slide { from { transform: translate(var(--dx), var(--dy)); } to { transform: none; } }
+.board-ghost { transform-box: fill-box; transform-origin: center; animation: board-ghost-out 120ms ease-in both; }
+@keyframes board-ghost-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.55); } }
+.board-promo-from { animation: board-promo-hide 1ms linear var(--ms, 200ms) both; }
+@keyframes board-promo-hide { to { opacity: 0; } }
+.board-promo-to { transform-box: fill-box; transform-origin: center; animation: board-promo-pop 110ms cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes board-promo-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* check: a red radial square under the king (readable on every theme). Check: one hit, then rest. Mate: two flashes. */
+.board-check-sq { opacity: .78; }
+.board-check-sq--hit { animation: board-check-hit 280ms ease-out both; }
+@keyframes board-check-hit { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: .78; } }
+.board-check-sq--mate { animation: board-check-flash 280ms ease-out 2 both, board-check-rest 1ms linear 560ms forwards; }
+@keyframes board-check-flash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: .15; } }
+@keyframes board-check-rest { to { opacity: .78; } }
+.board-still-sq { fill: none; stroke: #94a3b8; stroke-width: 6; stroke-dasharray: 12 10; animation: mate-fade-in 300ms ease-out 300ms both; }
+
+/* resignation: the king is laid on its side */
+.board-king-tip { transform-box: fill-box; transform-origin: 50% 55%; transform: rotate(80deg); }
+.board-king-tip--anim { animation: board-king-tip 520ms cubic-bezier(.5, 0, .3, 1) 200ms both; }
+@keyframes board-king-tip { 0% { transform: rotate(0); } 70% { transform: rotate(86deg); } 84% { transform: rotate(74deg); } 100% { transform: rotate(80deg); } }
+
+/* the overlay timeline: zero = the veil = var(--mate-at) */
+.mate-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mate-veil { fill: #0b1020; opacity: 0; animation: mate-veil-in 280ms ease-out var(--mate-at, 0ms) both, mate-out 300ms ease-in calc(var(--mate-at, 0ms) + 1900ms) forwards; }
+.mate-overlay--loser .mate-veil { --veil: .62; }
+@keyframes mate-veil-in { to { opacity: var(--veil, .5); } }
+@keyframes mate-out { to { opacity: 0; } }
+.mate-hash-badge { transform-box: fill-box; transform-origin: center; }
+.mate-hash path { fill: none; stroke: #fff8e7; stroke-width: 6.5; stroke-linecap: round; }
+.mate-overlay.is-playing .mate-hash-badge { animation: mate-pop 160ms cubic-bezier(.2, 1.4, .4, 1) calc(var(--mate-at, 0ms) + 260ms) both; }
+.mate-overlay.is-playing .mate-hash path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mate-pen 70ms linear both; }
+.mate-overlay.is-playing .mate-hash path:nth-child(1) { animation-delay: calc(var(--mate-at, 0ms) + 300ms); }
+.mate-overlay.is-playing .mate-hash path:nth-child(2) { animation-delay: calc(var(--mate-at, 0ms) + 370ms); }
+.mate-overlay.is-playing .mate-hash path:nth-child(3) { animation-delay: calc(var(--mate-at, 0ms) + 440ms); }
+.mate-overlay.is-playing .mate-hash path:nth-child(4) { animation-delay: calc(var(--mate-at, 0ms) + 510ms); }
+@keyframes mate-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes mate-pen { to { stroke-dashoffset: 0; } }
+.mate-plate-wrap { animation: mate-lift 300ms cubic-bezier(.4, 0, 1, 1) calc(var(--mate-at, 0ms) + 1900ms) forwards; }
+.mate-overlay--short .mate-plate-wrap { animation-delay: calc(var(--mate-at, 0ms) + 1400ms); }
+@keyframes mate-lift { to { opacity: 0; transform: translateY(-20px); } }
+.mate-plate { animation: mate-plate-open 260ms cubic-bezier(.2, .8, .2, 1) calc(var(--mate-at, 0ms) + 420ms) both; }
+@keyframes mate-plate-open { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+.mate-plate-bg { fill: var(--mate-plate, #101828); opacity: .95; }
+.mate-plate-rule { stroke: var(--mate-rule, #d9b45a); stroke-width: 2.5; }
+.mate-plate-orn { fill: var(--mate-rule, #d9b45a); }
+.mate-plate-text {
+  fill: var(--mate-plate-ink, #fbf3df); font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Songti SC", serif;
+  font-weight: 600; text-anchor: middle; dominant-baseline: central; letter-spacing: .3em;
+  animation: mate-track-in 420ms cubic-bezier(.2, .8, .2, 1) calc(var(--mate-at, 0ms) + 460ms) both;
+}
+@keyframes mate-track-in { from { letter-spacing: .55em; opacity: 0; } to { letter-spacing: .3em; opacity: 1; } }
+.mate-overlay--loser { --mate-plate: #334155; --mate-rule: #94a3b8; --mate-plate-ink: #f1f5f9; }
+@keyframes mate-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* the scoresheet result card, in flow under the board */
+.result-card {
+  margin: 10px 0 0; padding: 12px 14px 14px; border-radius: 12px; border: 1px solid #e2d6bd;
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; color: #1c1917;
+  background: #fffdf8 linear-gradient(#0000 31px, #e9dfc9 32px) 0 6px / 100% 32px; box-shadow: 0 6px 18px rgb(30 20 5 / .10);
+}
+.result-card.is-playing { animation: mate-card-rise 260ms cubic-bezier(.2, .8, .2, 1) calc(var(--mate-at, 0ms) + 800ms) both; }
+.result-card--quiet.is-playing { animation-delay: var(--mate-at, 0ms); }
+@keyframes mate-card-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.result-card__score { grid-row: span 2; position: relative; width: 84px; height: 56px; display: grid; place-items: center; font: 600 30px/1 "Iowan Old Style", Palatino, Georgia, serif; color: #1c1917; }
+.result-card__score.is-empty { width: 0; }
+.result-card__score svg { position: absolute; inset: -4px -6px; width: calc(100% + 12px); height: calc(100% + 8px); overflow: visible; }
+.result-card__score path { fill: none; stroke: #b42318; stroke-width: 2.6; stroke-linecap: round; }
+.result-card--loss .result-card__score path, .result-card--draw .result-card__score path { stroke: #475569; }
+.result-card.is-playing .result-card__score path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: mate-pen 420ms cubic-bezier(.4, 0, .2, 1) calc(var(--mate-at, 0ms) + 1060ms) both; }
+.result-card--quiet.is-playing .result-card__score path { animation-delay: calc(var(--mate-at, 0ms) + 260ms); }
+.result-card__headline { margin: 0; font: 700 19px/1.3 system-ui, sans-serif; color: #1c1917; }
+.result-card__sub { margin: 0; min-height: 1em; font: italic 15px/1.3 "Iowan Old Style", Palatino, Georgia, serif; color: #57534e; }
+.result-card__quip { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #57534e; }
+.result-card__row { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.result-card__chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #d6c7a1; background: #fff; color: #1c1917; font-size: 14px; font-weight: 600; cursor: pointer; }
+.result-card__chip small { font-weight: 400; color: #57534e; }
+.result-card__btn { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #b45309; background: #fff; color: #7c2d12; font-size: 15px; font-weight: 600; cursor: pointer; }
+.result-card__btn--primary { background: #b45309; color: #fff; }
+.result-card__btn:focus-visible, .result-card__chip:focus-visible, .opening-chip:focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
+
+/* named-mate drawing */
+.pat-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pat-bystander { opacity: .38; }
+.pat-bystander--in { animation: pat-dim-out 220ms ease-out both; }
+@keyframes pat-dim-out { from { opacity: 1; } to { opacity: .38; } }
+.pat-ring { fill: none; transform-box: fill-box; transform-origin: center; }
+.pat-king { stroke: var(--pat-check); stroke-width: 7; }
+.pat-checker { stroke: var(--pat-check); stroke-width: 5; }
+.pat-guard { stroke: var(--pat-guard); stroke-width: 5; }
+.pat-mount { stroke: var(--pat-mount); stroke-width: 7; stroke-dasharray: 16 9; }
+.pat-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pat-line--halo { stroke: var(--pat-halo); }
+.pat-line--check { stroke: var(--pat-check); }
+.pat-line--control { stroke: var(--pat-guard); }
+.pat-head { transform-box: fill-box; transform-origin: center; }
+.pat-head--check { fill: var(--pat-check); }
+.pat-head--control { fill: var(--pat-guard); }
+.pat-x { fill: none; stroke-width: 8; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.pat-x--halo { stroke: var(--pat-halo); stroke-width: 15; }
+.pat-x--line { stroke: var(--pat-check); }
+.pat-x--guarded { stroke: var(--pat-guard); }
+.pat-own { fill: none; stroke: var(--pat-own); stroke-width: 6; stroke-dasharray: 3 11; stroke-linecap: round; }
+.pat-name-plate rect { fill: #101828; opacity: .94; }
+.pat-name-plate line { stroke: #d9b45a; stroke-width: 2; }
+.pat-name-plate text { fill: #fbf3df; font-family: "Iowan Old Style", Palatino, Georgia, "Songti SC", serif; font-weight: 600; letter-spacing: .22em; text-anchor: middle; dominant-baseline: central; }
+.pat-layer.is-animated .pat-king { animation: pat-ring-pop 220ms cubic-bezier(.2, 1.3, .4, 1) 100ms both; }
+.pat-layer.is-animated .pat-checker { animation: pat-ring-pop 200ms cubic-bezier(.2, 1.3, .4, 1) 180ms both; }
+.pat-layer.is-animated .pat-mount { animation: pat-ring-pop 220ms cubic-bezier(.2, 1.3, .4, 1) 520ms both; }
+.pat-layer.is-animated .pat-guard { animation: pat-ring-pop 200ms cubic-bezier(.2, 1.3, .4, 1) 600ms both; }
+@keyframes pat-ring-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.pat-layer.is-animated .pat-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pat-draw var(--dur, 360ms) cubic-bezier(.4, 0, .2, 1) var(--at, 200ms) both; }
+@keyframes pat-draw { to { stroke-dashoffset: 0; } }
+.pat-layer.is-animated .pat-dots, .pat-layer.is-animated .pat-own { animation: mate-fade-in 200ms linear var(--at) both; }
+.pat-layer.is-animated .pat-head { animation: pat-head-in 110ms ease-out var(--at) both; }
+@keyframes pat-head-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+.pat-layer.is-animated .pat-x { animation: pat-ring-pop 160ms cubic-bezier(.2, 1.4, .4, 1) var(--at) both; }
+.pat-layer.is-animated .pat-name-plate { animation: mate-plate-open 260ms cubic-bezier(.2, .8, .2, 1) 1250ms both; }
+
+.pattern-card { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; border: 1px solid #e7d3a8; background: #fffdf6; color: #1c1917; }
+.pattern-card.is-animated { animation: mate-fade-in 240ms ease-out 1350ms both; }
+.pattern-card h3 { margin: 0 0 2px; font-size: 18px; font-weight: 700; color: #451a03; }
+.pattern-card p { margin: 0; font-size: 14px; line-height: 1.5; color: #57534e; }
+.pattern-card__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: #57534e; }
+.pattern-card__key { display: inline-block; width: 18px; height: 0; border-top: 4px solid; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.pattern-card__key--check { border-color: #dc2626; }
+.pattern-card__key--guard { border-color: #2563eb; border-top-style: dotted; }
+.pattern-card__key--own { border-color: #57534e; border-top-style: dotted; }
+.pattern-card__row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* opening chip in the move-list header */
+.moves-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-width: 0; margin-bottom: 8px; }
+.moves-header h2 { flex: none; margin: 0; }
+/* the chip sits right of the heading; its expanded card takes the full width of the next line */
+.opening-chip-wrap { display: contents; }
+.moves-header .opening-chip { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.moves-header .opening-card { flex: 1 0 100%; }
+.opening-chip {
+  display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid transparent; font-size: 12.5px; font-weight: 600; line-height: 1.2; cursor: pointer; text-align: left;
+}
+span.opening-chip { cursor: default; }
+.opening-chip.is-in-book { background: #fde68a; border-color: #f59e0b; color: #78350f; }
+.opening-chip.is-out { background: transparent; border-color: #a8a29e; color: #57534e; }
+.opening-chip__text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; animation: mate-fade-in 150ms linear both; }
+.opening-chip__code { flex: none; font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 4px; border-radius: 4px; background: rgb(255 255 255 / .6); }
+.opening-chip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opening-card { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid #fde68a; background: #fffbeb; color: #451a03; font-size: 13px; line-height: 1.5; text-align: left; }
+.opening-card p { margin: 0 0 4px; }
+.opening-card ul { margin: 0 0 4px; padding-left: 1.2em; list-style: disc; }
+.opening-card__title b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.opening-card__label { font-weight: 700; }
+.opening-card__exit { color: #57534e; }
+.opening-card__alts { display: block; }
+.opening-exit-hint { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #a8a29e; border-radius: 4px; background: #fafaf9; color: #44403c; font-size: 13px; line-height: 1.45; }
+.move-exit { position: relative; box-shadow: inset 2px 0 0 #a8a29e; }
+.move-exit-label { display: block; font: 600 10px/1.1 system-ui, sans-serif; color: #78716c; letter-spacing: .02em; }
+
+.app-shell--rosewood .opening-chip.is-in-book, .app-shell--neon .opening-chip.is-in-book, .app-shell--starlight .opening-chip.is-in-book { background: #f5c87a; border-color: #fbbf24; color: #3b1d06; }
+.app-shell--rosewood .opening-chip.is-out, .app-shell--neon .opening-chip.is-out, .app-shell--starlight .opening-chip.is-out { border-color: var(--app-border-strong); color: var(--app-muted); }
+.app-shell--rosewood .opening-card, .app-shell--neon .opening-card, .app-shell--starlight .opening-card { background: var(--app-surface-soft); border-color: var(--app-border); color: var(--app-ink); }
+.app-shell--rosewood .opening-card__exit, .app-shell--neon .opening-card__exit, .app-shell--starlight .opening-card__exit,
+.app-shell--rosewood .move-exit-label, .app-shell--neon .move-exit-label, .app-shell--starlight .move-exit-label { color: var(--app-muted); }
+.app-shell--rosewood .opening-exit-hint, .app-shell--neon .opening-exit-hint, .app-shell--starlight .opening-exit-hint { background: var(--app-surface-soft); color: var(--app-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .board-move, .board-ghost, .board-promo-from, .board-promo-to, .board-king-tip--anim, .chess-last-move--land,
+  .board-check-sq--hit, .board-check-sq--mate, .board-still-sq, .pat-bystander--in, .opening-chip__text { animation: none; }
+  .board-ghost, .board-promo-from { opacity: 0; }
+  .board-check-sq--hit, .board-check-sq--mate { opacity: .78; }
+}
