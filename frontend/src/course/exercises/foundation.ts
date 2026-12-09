@@ -24,7 +24,7 @@ export const foundationExercises = {
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
       prompt: { zh: '用坐标找格子：把 e2 的兵走到 e4。', en: 'Use the coordinates: move the pawn from e2 to e4.' },
       accept: ['e4'],
-      success: { zh: '对。e 是第五条竖线，4 是从白方数起的第四条横线。这步棋记作 e4。', en: 'Right. e is the fifth file and 4 is the fourth rank counted from White\'s side. The move is written e4.' },
+      success: { zh: 'e 是第五条竖线，4 是从白方数起的第四条横线。这步棋记作 e4。', en: 'e is the fifth file and 4 is the fourth rank counted from White\'s side. The move is written e4.' },
     },
     ruling: {
       prompt: { zh: '摆棋盘时，右下角的格子应该是什么颜色？', en: 'When you set up the board, what colour is the square in the bottom-right corner?' },
@@ -46,7 +46,7 @@ export const foundationExercises = {
       fen: '4k3/8/8/1r6/8/2N5/8/4K3 w - - 0 1',
       prompt: { zh: '黑车没有保护。用马吃掉它。', en: 'The black rook is undefended. Capture it with the knight.' },
       accept: ['Nxb5'],
-      success: { zh: '对。马走“日”字：先直走两格，再横走一格。从 c3 正好跳到 b5。', en: 'Right. The knight moves in an L: two squares one way, then one square to the side. From c3 it lands exactly on b5.' },
+      success: { zh: '马走“日”字：先直走两格，再横走一格。从 c3 正好跳到 b5。', en: 'The knight moves in an L: two squares one way, then one square to the side. From c3 it lands exactly on b5.' },
     },
     ruling: {
       prompt: { zh: '车和对方的王之间隔着一个棋子。车能不能越过它将军？', en: 'There is one piece between a rook and the enemy king. Can the rook check through it?' },
@@ -68,7 +68,7 @@ export const foundationExercises = {
       fen: '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',
       prompt: { zh: '黑方刚刚把 d 兵从 d7 走到 d5，停在你的 e5 兵旁边。现在吃过路兵。', en: 'Black has just played the d-pawn from d7 to d5, right next to your e5 pawn. Capture it en passant.' },
       accept: ['exd6'],
-      success: { zh: '对。吃过路兵时，你的兵斜走到黑兵刚刚“路过”的 d6，d5 的黑兵被拿掉。这个机会只在对方走完之后的下一步有效。', en: 'Right. Your pawn moves diagonally to d6, the square the black pawn passed over, and the pawn on d5 is removed. You may do this only on the very next move.' },
+      success: { zh: '吃过路兵时，你的兵斜走到黑兵刚刚“路过”的 d6，d5 的黑兵被拿掉。这个机会只在对方走完之后的下一步有效。', en: 'Your pawn moves diagonally to d6, the square the black pawn passed over, and the pawn on d5 is removed. You may do this only on the very next move.' },
     },
     ruling: {
       prompt: { zh: '兵走到最后一横线时，可以选择不升变、继续当兵吗？', en: 'When a pawn reaches the last rank, may it stay a pawn?' },
@@ -91,7 +91,7 @@ export const foundationExercises = {
       prompt: { zh: '王车易位。注意：只有一边可以易位。（点王，再点它要去的格子。）', en: 'Castle. Careful: only one side is allowed. (Tap the king, then its destination square.)' },
       accept: ['O-O-O'],
       illegal: ['O-O'],
-      success: { zh: '对。c4 的黑象控制着 f1，王短易位时要经过 f1，所以不行；长易位经过的 d1、c1 都安全。', en: 'Right. The black bishop on c4 controls f1, and kingside castling would take the king across f1. Queenside castling crosses d1 and c1, which are safe.' },
+      success: { zh: 'c4 的黑象控制着 f1，王短易位时要经过 f1，所以不行；长易位经过的 d1、c1 都安全。', en: 'The black bishop on c4 controls f1, and kingside castling would take the king across f1. Queenside castling crosses d1 and c1, which are safe.' },
     },
     ruling: {
       prompt: { zh: '王正在被将军。可以用易位来躲开将军吗？', en: 'Your king is in check. May you castle to get out of check?' },
@@ -113,7 +113,7 @@ export const foundationExercises = {
       fen: '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1',
       prompt: { zh: '一步将死。小心：有一步后看起来很像，实际上是逼和。', en: 'Mate in one. Careful: one queen move looks similar but is stalemate.' },
       accept: ['Qg7#'],
-      success: { zh: '对。后在 g7 将军，有 f6 的王保护，黑王无处可走。如果走 Qg6，黑王没被将军却无路可走，就成了逼和。', en: 'Right. The queen checks from g7, protected by the king on f6, and the black king has no square. Qg6 instead would leave it not in check but without a move: stalemate.' },
+      success: { zh: '后在 g7 将军，有 f6 的王保护，黑王无处可走。如果走 Qg6，黑王没被将军却无路可走，就成了逼和。', en: 'The queen checks from g7, protected by the king on f6, and the black king has no square. Qg6 instead would leave it not in check but without a move: stalemate.' },
     },
     ruling: {
       prompt: { zh: '轮到黑方走，黑方没有被将军，但没有任何合法着。谁赢了？', en: 'It is Black\'s move. Black is not in check but has no legal move. Who wins?' },
@@ -135,7 +135,7 @@ export const foundationExercises = {
       fen: '4k3/8/1b6/8/3Q4/8/8/6K1 b - - 0 1',
       prompt: { zh: '你执黑，少了很多子。找出一步棋，让双方剩下的子力都不可能将死对方。', en: 'You are Black and far behind. Find the move that leaves neither side enough material to mate.' },
       accept: ['Bxd4+'],
-      success: { zh: '对。吃掉后以后，只剩王对王和一只象。一只象加王无法将死对方，这盘棋直接判和（子力不足）。', en: 'Right. After taking the queen only king and bishop against a lone king remain. A king and bishop cannot mate, so the game is drawn for insufficient material.' },
+      success: { zh: '吃掉后以后，只剩王对王和一只象。一只象加王无法将死对方，这盘棋直接判和（子力不足）。', en: 'After taking the queen only king and bishop against a lone king remain. A king and bishop cannot mate, so the game is drawn for insufficient material.' },
     },
     ruling: {
       prompt: { zh: '同一个局面（同一方走棋）第三次出现了。会怎么样？', en: 'The same position, with the same player to move, appears for the third time. What happens?' },
@@ -158,7 +158,7 @@ export const foundationExercises = {
       prompt: { zh: '走出记作 Nbd2 的这一步。', en: 'Play the move written Nbd2.' },
       accept: ['Nbd2'],
       illegal: ['Nd2'],
-      success: { zh: '对。两匹马都能走到 d2，所以要写出发的竖线 b 来区分：Nbd2 是 b1 的马。只写 Nd2 是不清楚的。', en: 'Right. Both knights can reach d2, so the starting file is added: Nbd2 is the knight from b1. Plain "Nd2" would be ambiguous.' },
+      success: { zh: '两匹马都能走到 d2，所以要写出发的竖线 b 来区分：Nbd2 是 b1 的马。只写 Nd2 是不清楚的。', en: 'Both knights can reach d2, so the starting file is added: Nbd2 is the knight from b1. Plain "Nd2" would be ambiguous.' },
     },
     ruling: {
       prompt: { zh: '“exd5”是什么意思？', en: 'What does "exd5" mean?' },
@@ -180,7 +180,7 @@ export const foundationExercises = {
       fen: '6k1/b4ppp/3p4/4n3/3Q4/8/5PPP/6K1 w - - 0 1',
       prompt: { zh: '后可以吃好几个子。哪一个吃子能安全地赢得最多子力？', en: 'The queen can capture several things. Which capture safely wins the most material?' },
       accept: ['Qxa7'],
-      success: { zh: '对。a7 的象值 3 个兵，而且没有保护。Qxe5 会被 d6 兵吃回（后 9 换马 3），Qxd6 只赢一个兵。', en: 'Right. The bishop on a7 is worth three pawns and undefended. Qxe5 loses the queen (9) for a knight (3) after dxe5, and Qxd6 wins only a pawn.' },
+      success: { zh: 'a7 的象值 3 个兵，而且没有保护。Qxe5 会被 d6 兵吃回（后 9 换马 3），Qxd6 只赢一个兵。', en: 'The bishop on a7 is worth three pawns and undefended. Qxe5 loses the queen (9) for a knight (3) after dxe5, and Qxd6 wins only a pawn.' },
     },
     ruling: {
       prompt: { zh: '用一只车换对方的一只象，划算吗？', en: 'Is it a good deal to give a rook for a bishop?' },

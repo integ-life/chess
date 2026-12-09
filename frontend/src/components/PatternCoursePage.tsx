@@ -57,6 +57,14 @@ export default function PatternCoursePage({ lessons, examples, transferExamples,
   const [quizAnswer, setQuizAnswer] = useState<number | null>(null)
   const [transferRevealed, setTransferRevealed] = useState(false)
   const [transferVerdict, setTransferVerdict] = useState<Verdict | null>(null)
+  // a "learn this mate" link can change ?lesson= while this page is already open
+  const [seenRequest, setSeenRequest] = useState(requested)
+  if (requested !== seenRequest) {
+    setSeenRequest(requested)
+    if (requested >= 0 && requested !== lessonIndex) {
+      setLessonIndex(requested); setStepIndex(0); setVerdict(null); setQuizAnswer(null); setTransferRevealed(false); setTransferVerdict(null)
+    }
+  }
 
   const lesson = lessons[lessonIndex]
   const example = examples[lesson.id]
