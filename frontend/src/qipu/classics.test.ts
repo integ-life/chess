@@ -9,6 +9,7 @@ import { languages, type Locale } from '../i18n'
 import { libraryMessages } from '../libraryI18n'
 import bookJson from '../opening/eco/eco-book.json'
 import { buildOpeningBook, type EcoBookData } from '../opening/eco/matcher'
+import { OPENING_FAMILIES } from '../opening/eco/families'
 import { traceOpening } from '../opening/book'
 import type { VariationNode } from '../stores/exploreStore'
 import { classicGames } from './classics'
@@ -16,7 +17,7 @@ import { qipuToVariationTree } from './format'
 import { CLASSIC_PREFIX, STUDY_PREFIX, anchorPly, classicMoves, getPublicQipu, libraryRecordIds } from './publicQipu'
 import { libraryStudies } from './studies'
 
-const book = buildOpeningBook(bookJson as unknown as EcoBookData)
+const book = buildOpeningBook(bookJson as unknown as EcoBookData, OPENING_FAMILIES)
 const CJK = /[㐀-鿿]/
 
 function mainline(root: VariationNode): VariationNode[] {
@@ -86,6 +87,7 @@ describe('Library classic games', () => {
     const game = classicGames.find((g) => g.id === 'lasker-thomas-1912')!
     expect(classicMoves(game).at(-1)).toBe('Kd2#')
     expect(game.sources.join(' ')).toMatch(/Winter/)
+    expect(game.sources.join(' ')).toMatch(/Chess Life, June 1962/)
   })
 })
 
@@ -127,5 +129,22 @@ describe('Library ids and strings', () => {
       }
       if (code !== 'zh-CN' && code !== 'ja' && code !== 'ko') expect(CJK.test(Object.values(text).join(' '))).toBe(false)
     }
+  })
+})
+
+describe('Analysis opening chip for a Library game', () => {
+  it('follows the selected node: in book early, out of book later, localized', async () => {
+    const { chipForNode } = await import('./exploreChip')
+    const tree = qipuToVariationTree(getPublicQipu(`${CLASSIC_PREFIX}opera-1858`)!)
+    const nodes = mainline(tree.root)
+    expect(chipForNode(tree, tree.root.id, book, 'en')).toBeNull()
+    const early = chipForNode(tree, nodes[3].id, book, 'en')!
+    expect(early.inBook).toBe(true)
+    expect(early.code).toBe('C41')
+    const late = chipForNode(tree, nodes[32].id, book, 'en')!
+    expect(late.inBook).toBe(false)
+    expect(late.name).toBe('Philidor Defense')
+    expect(late.exitMove).toBeGreaterThan(0)
+    expect(chipForNode(tree, nodes[32].id, book, 'zh-CN')!.name).toMatch(CJK)
   })
 })

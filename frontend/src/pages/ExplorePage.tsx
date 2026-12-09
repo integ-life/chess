@@ -40,6 +40,8 @@ export default function ExplorePage() {
       void s.load(id)
     } else if (qipu) {
       s.loadQipu(qipu)
+      // a record that does not replay (e.g. an old xiangqi course example) gets the same friendly message
+      if (useExploreStore.getState().error) s.failLoad(libraryMessages[locale].studyNotFound)
     } else if (qipuId) {
       s.failLoad(libraryMessages[locale].studyNotFound)
     } else {
@@ -149,7 +151,7 @@ export default function ExplorePage() {
       </div>
       <div className="flex w-full flex-col gap-3 lg:w-80 lg:gap-4">
         <div className="rounded-lg border border-amber-200 bg-white p-4">
-          {qipu && <LibraryStudyCard record={qipu} />}
+          {qipu && !s.error && <LibraryStudyCard record={qipu} />}
           <div className="flex items-center gap-2">
             <input
               className="min-w-0 flex-1 rounded-md border border-amber-200 px-2 py-1 text-sm focus:border-amber-500 focus:outline-none"

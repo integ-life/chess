@@ -1,7 +1,7 @@
 // Classic games for the Library "Resources" tab: historical chess games played (and first published)
 // no later than 1930, whose move lists are public-domain historical fact. The summaries and move notes
 // are our own text, written for this app; nothing is copied from books, Wikipedia or game databases.
-// Each score was checked against at least two separate sources (see `sources` and qipu/NOTICE.md);
+// Each score was compared with at least two published copies (see `sources` and qipu/NOTICE.md);
 // classics.test.ts replays every game through the app's own move generator.
 import type { LocalizedText } from './format'
 
@@ -106,8 +106,8 @@ export const classicGames: ClassicGame[] = [
     event: { en: 'London, match 4, game 16', zh: '伦敦，第四次对抗赛第 16 局' }, year: 1834, era: 'romantic', result: '0-1', eco: 'B32',
     pgn: '1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 e5 5.Nxc6 bxc6 6.Bc4 Nf6 7.Bg5 Be7 8.Qe2 d5 9.Bxf6 Bxf6 10.Bb3 O-O 11.O-O a5 12.exd5 cxd5 13.Rd1 d4 14.c4 Qb6 15.Bc2 Bb7 16.Nd2 Rae8 17.Ne4 Bd8 18.c5 Qc6 19.f3 Be7 20.Rac1 f5 21.Qc4+ Kh8 22.Ba4 Qh6 23.Bxe8 fxe4 24.c6 exf3 25.Rc2 Qe3+ 26.Kh1 Bc8 27.Bd7 f2 28.Rf1 d3 29.Rc3 Bxd7 30.cxd7 e4 31.Qc8 Bd8 32.Qc4 Qe1 33.Rc1 d2 34.Qc5 Rg8 35.Rd1 e3 36.Qc3 Qxd1 37.Rxd1 e2',
     summary: {
-      en: 'A rook down, Black wins with a wall of centre pawns. The d-, e- and f-pawns march together until White cannot stop all three.',
-      zh: '黑方少一个车，却靠中心的兵群取胜。d、e、f 三个兵并排推进，白方最终挡不住全部三个。',
+      en: 'Behind in material, Black wins with a wall of centre pawns. The d-, e- and f-pawns march together until White cannot stop all three.',
+      zh: '黑方子力落后，却靠中心的兵群取胜。d、e、f 三个兵并排推进，白方最终挡不住全部三个。',
     },
     notes: [
       { at: '23...fxe4', en: 'Black lets the rook on e8 go and takes the knight: the pawns are worth more than the rook.', zh: '黑方放掉 e8 的车，改吃马：这些兵比车更值钱。' },
@@ -163,7 +163,7 @@ export const classicGames: ClassicGame[] = [
       { at: '21.Qxd7+', en: 'The queen sacrifice opens the d-file for the rook on d1.', zh: '弃后打开 d 线，让 d1 的车发挥作用。' },
       { at: '22.Bf5+', en: 'Double check from the rook and the bishop: the king must move.', zh: '车和象同时将军（双将），黑王只能走开。' },
     ],
-    sources: [PGNMENTOR, WIKI('Evergreen Game'), GITHUB(7)],
+    sources: [PGNMENTOR, WIKI('Evergreen Game'), GITHUB(8)],
   },
   {
     id: 'paulsen-morphy-1857',
@@ -210,7 +210,7 @@ export const classicGames: ClassicGame[] = [
       { at: '16.Qb8+', en: 'The queen is given up so that the rook can reach d8.', zh: '弃后，为车让出 d8。' },
       { at: '17.Rd8#', en: 'The rook mates, guarded by the bishop on g5.', zh: '车在 g5 象的保护下将杀。' },
     ],
-    sources: [PGNMENTOR, WIKI('Opera Game'), GITHUB(6)],
+    sources: [PGNMENTOR, WIKI('Opera Game'), GITHUB(7)],
   },
   {
     id: 'steinitz-mongredien-1862',
@@ -397,9 +397,10 @@ export const classicGames: ClassicGame[] = [
       { at: '18.Kd2#', en: 'The king move uncovers the rook on a1: mate. 18.O-O-O would also mate, and some books print that, but the earliest sources and Edward Lasker himself give 18.Kd2.', zh: '王一走，a1 的车就露出来将军：将杀。18.O-O-O 同样将杀，有些书也这样记，但最早的出处和爱德华·拉斯克本人都记为 18.Kd2。' },
     ],
     sources: [
-      'Edward Winter, "Chaos in a Miniature", chesshistory.com: earliest published score (Deutsches Wochenschach, 8 December 1912) and Edward Lasker\'s own account (Chess Life, June 1962), both 18.Kd2 mate',
+      'Edward Lasker, "Fifty Years Ago", Chess Life, June 1962, pp. 126-127 (his own annotated score, ending 18.K-Q2 mate; read from the USCF scan)',
+      'Edward Winter, "Chaos in a Miniature", chesshistory.com (gives the earliest published score, Deutsches Wochenschach, 8 December 1912, ending 18 Kd2 mate)',
       WIKI('Edward Lasker'),
-      GITHUB(5),
+      GITHUB(7),
     ],
     scoreNote: { en: 'Sources differ on the first nine moves; this is the order of the earliest 1912 publications. The final move is 18.Kd2#, not 18.O-O-O#.', zh: '各出处前九步的次序不同，这里用 1912 年最早发表的次序。最后一步是 18.Kd2#，不是 18.O-O-O#。' },
   },
@@ -438,11 +439,11 @@ export const classicGames: ClassicGame[] = [
     event: { en: 'New York', zh: '纽约' }, year: 1918, era: 'modern', result: '1-0', eco: 'C89',
     pgn: '1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 O-O 8.c3 d5 9.exd5 Nxd5 10.Nxe5 Nxe5 11.Rxe5 Nf6 12.Re1 Bd6 13.h3 Ng4 14.Qf3 Qh4 15.d4 Nxf2 16.Re2 Bg4 17.hxg4 Bh2+ 18.Kf1 Bg3 19.Rxf2 Qh1+ 20.Ke2 Bxf2 21.Bd2 Bh4 22.Qh3 Rae8+ 23.Kd3 Qf1+ 24.Kc2 Bf2 25.Qf3 Qg1 26.Bd5 c5 27.dxc5 Bxc5 28.b4 Bd6 29.a4 a5 30.axb5 axb4 31.Ra6 bxc3 32.Nxc3 Bb4 33.b6 Bxc3 34.Bxc3 h6 35.b7 Re3 36.Bxf7+',
     summary: {
-      en: 'The first Marshall Attack. Marshall sacrifices a pawn with 8...d5 for a king attack; Capablanca takes it, walks his king to safety and wins with his extra material.',
-      zh: '马歇尔攻击的首次登场。马歇尔用 8...d5 弃兵攻王；卡帕布兰卡接受弃兵，把王走到安全处，再用多出的子力取胜。',
+      en: 'Marshall unveils his Marshall Attack. He sacrifices a pawn with 8...d5 for a king attack; Capablanca takes it, walks his king to safety and wins with his extra material.',
+      zh: '马歇尔首次在大赛中亮出“马歇尔攻击”。他用 8...d5 弃兵攻王；卡帕布兰卡接受弃兵，把王走到安全处，再用多出的子力取胜。',
     },
     notes: [
-      { at: '8...d5', en: 'Marshall\'s prepared pawn sacrifice, seen here for the first time.', zh: '马歇尔准备已久的弃兵，在这一局首次亮相。' },
+      { at: '8...d5', en: 'Marshall\'s prepared pawn sacrifice, unveiled in this game.', zh: '马歇尔准备已久的弃兵，在这一局亮相。' },
       { at: '20.Ke2', en: 'Capablanca\'s king walks out under fire and survives.', zh: '卡帕布兰卡的王在炮火下走出来，并且活了下来。' },
     ],
     sources: [PGNMENTOR, GITHUB(3)],
@@ -553,7 +554,7 @@ export const classicGames: ClassicGame[] = [
     notes: [
       { at: '25.Bf6', en: 'The queen on h5 is left hanging: the bishop and rook will win far more.', zh: 'h5 的后任由对方吃：象和车会赢回更多。' },
       { at: '29.Rxb7+', en: 'Each rook move is a discovered check from the bishop on f6.', zh: '车每走一步，f6 的象都会闪击将军。' },
-      { at: '32.Rxh5', en: 'The queen is won back and White is two pawns up.', zh: '白方赢回黑后，并多出两个兵。' },
+      { at: '32.Rxh5', en: 'The queen is won back; even after the f6 bishop falls, White stays two pawns up.', zh: '白方赢回黑后；即使 f6 的象随后被吃，白方仍多两个兵。' },
     ],
     sources: [PGNMENTOR, GITHUB(2)],
   },

@@ -1,5 +1,6 @@
 // Public study records that open in Analysis (/explore?qipu=<id>): the Library's classic games and
-// learning lines, plus the opening-course example games (opening/examples.ts) so course links keep working.
+// learning lines. Course pages that still link `canonical-…` ids (the xiangqi course examples) get the
+// friendly not-found message in Analysis; nothing from opening/examples-data.json is bundled from here.
 // Library records are built per locale (zh-CN text where we have it, English otherwise) from SAN, through
 // the app's own move generator, so an illegal score fails loudly in tests instead of in the UI.
 import { START_FEN, fromFEN, toFEN } from '../chess/fen'
@@ -7,7 +8,6 @@ import { applyMove } from '../chess/movegen'
 import { moveToICCS } from '../chess/notation'
 import { moveFromSAN, sanTokens } from '../chess/san'
 import type { Locale } from '../i18n'
-import { courseExampleQipuRecords } from '../opening/examples'
 import { libraryMessages, type LibraryText } from '../libraryI18n'
 import { classicGames, type ClassicGame } from './classics'
 import type { LocalizedText, QipuMove, QipuRecord } from './format'
@@ -61,7 +61,6 @@ export function classicRecord(game: ClassicGame, locale: Locale): QipuRecord {
     localize(game.summary, locale),
     `${event} · ${game.result} (${resultText(game.result, text)})`,
     game.scoreNote ? `${text.scoreNoteLabel}: ${localize(game.scoreNote, locale)}` : '',
-    `${text.sourcesLabel}: ${game.sources.join('; ')}`,
   ].filter(Boolean).join('\n\n')
   return {
     format: 'chess-study-v1',
@@ -114,5 +113,5 @@ export function getPublicQipu(id: string, locale: Locale = 'en'): QipuRecord | u
     const study = libraryStudies.find((s) => `${STUDY_PREFIX}${s.id}` === id)
     return study && studyRecord(study, locale)
   }
-  return courseExampleQipuRecords.find((record) => record.id === id)
+  return undefined
 }
