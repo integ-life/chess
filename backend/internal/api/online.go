@@ -35,6 +35,8 @@ type onlineHub struct {
 	waiting *onlineMatch
 	matches map[string]*onlineMatch
 	rooms   map[string]*onlineMatch
+	// presence: matchID -> userID -> last sign of life (online_presence.go). Memory only.
+	presence map[string]map[int64]*playerPresence
 }
 
 type onlinePlayer struct {
@@ -143,6 +145,14 @@ type onlineMatchResponse struct {
 	DrawOfferedBy     string `json:"drawOfferedBy,omitempty"`
 	Result            string `json:"result"`
 	ResultReason      string `json:"resultReason,omitempty"`
+	// ServerTimeMs lets clients count down to the deadlines below on their own clock.
+	ServerTimeMs int64 `json:"serverTimeMs,omitempty"`
+	// Games against a person: the opponent has left the board (online_presence.go).
+	// OpponentAwaySinceMs is their last sign of life; from OpponentClaimAtMs the viewer may
+	// claim the win. Absent while the opponent is connected.
+	OpponentAway        bool  `json:"opponentAway,omitempty"`
+	OpponentAwaySinceMs int64 `json:"opponentAwaySinceMs,omitempty"`
+	OpponentClaimAtMs   int64 `json:"opponentClaimAtMs,omitempty"`
 }
 
 func newOnlineHub() *onlineHub {
@@ -289,9 +299,10 @@ func (s *Server) handleResumeOnlineMatch(w http.ResponseWriter, r *http.Request)
 	defer hub.mu.Unlock()
 
 	if m := hub.openMatchForUserLocked(user.ID); m != nil {
+		hub.touchPresenceLocked(m, user.ID, time.Now(), true, s)
 		hub.expireWaitingLocked(time.Now(), s)
 		hub.tickLocked(m, time.Now(), s)
-		writeJSON(w, http.StatusOK, m.responseFor(user.ID))
+		writeJSON(w, http.StatusOK, hub.responseForLocked(m, user.ID))
 		return
 	}
 	m := hub.restoreLatestForUserLocked(user.ID, user.Username, s)
@@ -299,9 +310,10 @@ func (s *Server) handleResumeOnlineMatch(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusOK, nil)
 		return
 	}
+	hub.touchPresenceLocked(m, user.ID, time.Now(), true, s)
 	hub.expireWaitingLocked(time.Now(), s)
 	hub.tickLocked(m, time.Now(), s)
-	writeJSON(w, http.StatusOK, m.responseFor(user.ID))
+	writeJSON(w, http.StatusOK, hub.responseForLocked(m, user.ID))
 }
 
 func (s *Server) handleGetOnlineMatch(w http.ResponseWriter, r *http.Request) {
@@ -310,7 +322,11 @@ func (s *Server) handleGetOnlineMatch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, m.responseFor(user.ID))
+	hub := s.onlineHub()
+	hub.mu.Lock()
+	response := hub.responseForLocked(m, user.ID)
+	hub.mu.Unlock()
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) handleCancelOnlineMatch(w http.ResponseWriter, r *http.Request) {
@@ -364,6 +380,7 @@ func (s *Server) handleOnlineMove(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "match not found")
 		return
 	}
+	hub.touchPresenceLocked(m, user.ID, time.Now(), true, s)
 	hub.tickLocked(m, time.Now(), s)
 	if m.Status != "active" {
 		hub.mu.Unlock()
@@ -531,6 +548,7 @@ func (s *Server) onlineMatchForRequest(w http.ResponseWriter, r *http.Request, u
 		writeError(w, http.StatusNotFound, "match not found")
 		return nil, false
 	}
+	hub.touchPresenceLocked(m, userID, time.Now(), true, s)
 	hub.tickLocked(m, time.Now(), s)
 	return m, true
 }
@@ -595,7 +613,9 @@ func (m *onlineMatch) activate(now time.Time) {
 }
 
 func (m *onlineMatch) firstMoveDeadline() time.Time {
-	if m.Status != "active" || len(m.Moves) > 0 || m.StartedAt.IsZero() {
+	// Bot games are never aborted: the clocks wait for White's first move, so a bot game the
+	// player left before moving is still there when they come back (online_presence.go).
+	if m.Status != "active" || len(m.Moves) > 0 || m.StartedAt.IsZero() || m.OpponentType == "bot" {
 		return time.Time{}
 	}
 	return m.StartedAt.Add(firstMoveWindow)
@@ -629,6 +649,11 @@ func (hub *onlineHub) tickLocked(m *onlineMatch, now time.Time, s *Server) {
 	}
 	if m.Status != "active" || m.LastTick.IsZero() {
 		return
+	}
+	// Bot games: the human's clock stops a short while after they left the board
+	// (online_presence.go); the rest of the absence is never charged.
+	if limit, capped := hub.botClockCapLocked(m); capped && limit.Before(now) {
+		now = limit
 	}
 	elapsed := now.Sub(m.LastTick).Milliseconds()
 	if elapsed <= 0 {
@@ -800,14 +825,14 @@ func (hub *onlineHub) restoreRecordLocked(record *store.OnlineMatchRecord, s *Se
 		if len(m.Moves) > 0 {
 			m.LastTick = now
 		} else {
+			// the first-move window starts again: a restart never aborts a game
 			m.LastTick = time.Time{}
-			if m.StartedAt.IsZero() {
-				m.StartedAt = now
-			}
+			m.StartedAt = now
 		}
 		m.UpdatedAt = now
 	}
 	hub.matches[m.ID] = m
+	hub.forgetPresenceLocked(m.ID)
 	if m.Status == "waiting" {
 		if m.RoomCode != "" {
 			hub.rooms[m.RoomCode] = m
@@ -979,6 +1004,7 @@ func (m *onlineMatch) responseFor(userID int64) onlineMatchResponse {
 		DrawOfferedBy:     drawOfferedBy,
 		Result:            resultOrOngoing(m.Result),
 		ResultReason:      m.ResultReason,
+		ServerTimeMs:      time.Now().UnixMilli(),
 	}
 }
 

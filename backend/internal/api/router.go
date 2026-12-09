@@ -60,6 +60,8 @@ func (s *Server) Router() http.Handler {
 	mux.Handle("POST /api/online/matches/{id}/cancel", s.requireAuth(http.HandlerFunc(s.handleCancelOnlineMatch)))
 	mux.Handle("POST /api/online/matches/{id}/move", s.requireAuth(http.HandlerFunc(s.handleOnlineMove)))
 	mux.Handle("POST /api/online/matches/{id}/resign", s.requireAuth(http.HandlerFunc(s.handleOnlineResign)))
+	mux.Handle("POST /api/online/matches/{id}/claim", s.requireAuth(http.HandlerFunc(s.handleOnlineClaim)))
+	mux.Handle("GET /api/online/active", s.requireAuth(http.HandlerFunc(s.handleActiveOnlineGame)))
 	mux.Handle("POST /api/online/matches/{id}/draw/offer", s.requireAuth(http.HandlerFunc(s.handleOnlineDrawOffer)))
 	mux.Handle("POST /api/online/matches/{id}/draw/accept", s.requireAuth(http.HandlerFunc(s.handleOnlineDrawAccept)))
 	mux.Handle("POST /api/online/matches/{id}/draw/decline", s.requireAuth(http.HandlerFunc(s.handleOnlineDrawDecline)))
