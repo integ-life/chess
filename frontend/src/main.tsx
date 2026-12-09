@@ -29,6 +29,10 @@ function registerAppServiceWorker() {
   const swUrl = `/chess-pwa-worker.js?v=${__SW_VERSION__}`
   let reloading = false
   let versionCheckPending = false
+  // First visit: the worker installs and claims this page (clientsClaim), which fires controllerchange although the
+  // page is already the newest build. Reloading then only counted a second page_view; reload only when a worker
+  // was already controlling the page (an update replaced it).
+  const hadController = !!navigator.serviceWorker.controller
 
   const reloadForVersion = async (version: string) => {
     if (reloading) return
@@ -66,7 +70,7 @@ function registerAppServiceWorker() {
   }
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return
+    if (reloading || !hadController) return
     if (sessionStorage.getItem('chess.sw.reloaded') === __SW_VERSION__) return
     sessionStorage.setItem('chess.sw.reloaded', __SW_VERSION__)
     reloading = true

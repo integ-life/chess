@@ -5,7 +5,7 @@ import { fromFEN } from '../chess/fen'
 import { applyMove, gameStatus } from '../chess/movegen'
 import type { Move, Position, Square } from '../chess/types'
 import { sq } from '../chess/types'
-import { trackEvent } from '../analytics'
+import { gameComplete, gameStart, trackEvent } from '../analytics'
 import { fill } from './copy'
 import type { LandingCopy } from './copy'
 import { PUZZLES, saveProgress, savedProgress } from './puzzles'
@@ -33,6 +33,8 @@ export default function PuzzleBoard({ copy, boardEl, liveEl, statusEl }: Props) 
   const [hint, setHint] = useState(false)
   const [justSolved, setJustSolved] = useState(false)
   const revert = useRef<number | undefined>(undefined)
+  // family game_start: once per puzzle shown (reset whenever a puzzle is loaded)
+  const puzzleStarted = useRef(false)
 
   useEffect(() => () => window.clearTimeout(revert.current), [])
 
@@ -49,6 +51,7 @@ export default function PuzzleBoard({ copy, boardEl, liveEl, statusEl }: Props) 
     setHint(false)
     setJustSolved(false)
     setPhase('solve')
+    puzzleStarted.current = false
   }
 
   const next = () => {
@@ -80,6 +83,10 @@ export default function PuzzleBoard({ copy, boardEl, liveEl, statusEl }: Props) 
       playStarted = true
       trackEvent('play_start', { where: 'puzzle' })
     }
+    if (!puzzleStarted.current) {
+      puzzleStarted.current = true
+      gameStart('puzzle')
+    }
     const after = applyMove(position, move)
     const attempt = tries + 1
     setTries(attempt)
@@ -90,6 +97,7 @@ export default function PuzzleBoard({ copy, boardEl, liveEl, statusEl }: Props) 
       saveProgress(solved)
       setJustSolved(true)
       trackEvent('puzzle_solved', { n: solved, tries: Math.min(attempt, 3), hint: hint ? 1 : 0 })
+      gameComplete('puzzle', 'win', attempt)
       if (solved >= PUZZLES.length) {
         setPhase('done')
         trackEvent('done', { where: 'puzzle', mode: 'none', res: 'set' })

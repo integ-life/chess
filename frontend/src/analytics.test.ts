@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { analyticsPath, cleanEventParams, externalReferrer, startAnalytics, trackEvent, utmQuery } from './analytics';
 it('keeps chess routes useful without exposing games or OAuth parameters', () => {
   expect(analyticsPath('#/games/private-game?token=secret')).toBe('/games/:id');
@@ -15,7 +15,8 @@ it('configures the site and integ.life rollup properties and sends each page_vie
   const fake = {
     location: { hostname: 'chess.integ.life', hash: '#/play' },
     history: { pushState() {}, replaceState() {} },
-    document: { createElement: () => ({}), head: { append() {} } },
+    document: { createElement: () => ({}), head: { append() {} }, addEventListener() {} },
+    setInterval: () => 0,
     addEventListener: (name: string, callback: () => void) => { listeners[name] = callback; },
   } as unknown as Window & { dataLayer: unknown[] };
   (fake as unknown as { top: unknown; self: unknown }).top = (fake as unknown as { self: unknown }).self = fake;
@@ -46,7 +47,8 @@ it('sends custom events to both properties once analytics runs, and nothing befo
   const fake = {
     location: { hostname: 'chess.integ.life', hash: '', pathname: '/play/' },
     history: { pushState() {}, replaceState() {} },
-    document: { createElement: () => ({}), head: { append() {} } },
+    document: { createElement: () => ({}), head: { append() {} }, addEventListener() {} },
+    setInterval: () => 0,
     addEventListener: () => {},
   } as unknown as Window & { dataLayer: unknown[] };
   (fake as unknown as { top: unknown; self: unknown }).top = (fake as unknown as { self: unknown }).self = fake;
@@ -69,7 +71,8 @@ it('keeps only utm params and sends an external referrer origin on the first pag
   const fake = {
     location: { hostname: 'chess.integ.life', hash: '#/play', pathname: '/', search: '?utm_source=sitecheck&foo=bar&utm_medium=test' },
     history: { pushState() {}, replaceState() {} },
-    document: { referrer: 'https://www.google.com/search?q=x', createElement: () => ({}), head: { append() {} } },
+    document: { referrer: 'https://www.google.com/search?q=x', createElement: () => ({}), head: { append() {} }, addEventListener() {} },
+    setInterval: () => 0,
     addEventListener: (name: string, callback: () => void) => { listeners[name] = callback; },
   } as unknown as Window & { dataLayer: unknown[] };
   (fake as unknown as { top: unknown; self: unknown }).top = (fake as unknown as { self: unknown }).self = fake;
@@ -86,4 +89,49 @@ it('keeps only utm params and sends an external referrer origin on the first pag
     expect.objectContaining({ page_location: 'https://chess.integ.life/explore', page_referrer: '' }),
   ]);
   expect(JSON.stringify(commands)).not.toContain('foo');
+});
+
+function prodWindow(extra: { search?: string; cookie?: string } = {}) {
+  const fake = {
+    location: { hostname: 'chess.integ.life', hash: '', pathname: '/play/', search: extra.search ?? '?utm_source=sitecheck&w=secret' },
+    history: { pushState() {}, replaceState() {} },
+    document: { cookie: extra.cookie ?? '', referrer: '', createElement: () => ({}), head: { append() {} }, addEventListener() {} },
+    addEventListener: () => {},
+    setInterval: () => 0,
+  } as unknown as Window & { dataLayer: unknown[] };
+  (fake as unknown as { top: unknown; self: unknown }).top = (fake as unknown as { self: unknown }).self = fake;
+  return fake;
+}
+
+it('starts the family GTM container after the page_view, with the same sanitized page fields, and forwards game events', async () => {
+  vi.resetModules();
+  const a = await import('./analytics');
+  const fake = prodWindow();
+  a.gameStart('vs_ai'); // before analytics: silent
+  a.startAnalytics(fake);
+  const plain = fake.dataLayer.filter(entry => !(entry && typeof (entry as { length?: unknown }).length === 'number')) as Record<string, unknown>[];
+  expect(plain[0]).toEqual({ event: 'integ_init', integ: expect.objectContaining({ ga_id: 'G-KD083M4PHC', kind: 'game', page_location: 'https://chess.integ.life/play?utm_source=sitecheck', page_title: 'Integ Chess', page_referrer: '' }) });
+  a.gameStart('puzzle');
+  a.gameComplete('vs_ai', 'lose', 23.4);
+  const events = fake.dataLayer.filter(entry => (entry as { event?: string }).event === 'integ_event').map(entry => (entry as { integ_ev: unknown }).integ_ev);
+  expect(events).toEqual([
+    { name: 'game_start', item: 'puzzle', method: undefined, result: undefined, value: undefined },
+    { name: 'game_complete', item: 'vs_ai', method: undefined, result: 'lose', value: 23 },
+  ]);
+  expect(JSON.stringify(fake.dataLayer)).not.toContain('secret');
+});
+
+it('sends nothing at all on an internal device (?internal=1 or the integ_internal cookie)', async () => {
+  vi.resetModules();
+  const a = await import('./analytics');
+  const flagged = prodWindow({ search: '?internal=1' });
+  a.startAnalytics(flagged);
+  expect('dataLayer' in flagged).toBe(false);
+  expect(flagged.document.cookie).toContain('integ_internal=1; Domain=.integ.life');
+  const cookie = prodWindow({ search: '', cookie: 'x=1; integ_internal=1' });
+  a.startAnalytics(cookie);
+  expect('dataLayer' in cookie).toBe(false);
+  a.trackEvent('play_start', { where: 'board' });
+  a.gameStart('vs_ai');
+  expect('dataLayer' in cookie).toBe(false);
 });

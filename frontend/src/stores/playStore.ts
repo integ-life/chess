@@ -9,6 +9,7 @@ import { requestEngineMove } from '../api/client'
 import type { EngineConfig } from '../api/client'
 import { saveGame as persistGame } from '../offline/repo'
 import { lineToVariationTree } from '../qipu/tree'
+import { gameComplete, gameStart } from '../analytics'
 
 export type PlayMode = 'hotseat' | 'ai'
 
@@ -110,6 +111,28 @@ function persistDraftPlay(
   })
 }
 
+// Family game_start / game_complete (analytics.ts → GTM), at most once each per local game (gameId).
+// Start = the player's first move of a fresh game (not a move after undoing back to the start);
+// end = the first checkmate or stalemate of a game whose start was reported. value = half-moves played.
+let reportedStart = -1
+let reportedEnd = -1
+
+function reportStart(gameId: number, config: PlayConfig, movesBefore: number) {
+  if (reportedStart === gameId || movesBefore > 1) return
+  reportedStart = gameId
+  gameStart(config.mode === 'ai' ? 'vs_ai' : 'two_player')
+}
+
+function reportEnd(gameId: number, config: PlayConfig, pos: Position, moveCount: number) {
+  const status = gameStatus(pos)
+  if (status === 'ongoing' || reportedStart !== gameId || reportedEnd === gameId) return
+  reportedEnd = gameId
+  if (config.mode !== 'ai') return gameComplete('two_player', undefined, moveCount)
+  // chess: stalemate is a draw; checkmate: the side to move has lost
+  const result = status === 'stalemate' ? 'draw' : opposite(pos.turn) === config.playerColor ? 'win' : 'lose'
+  gameComplete('vs_ai', result, moveCount)
+}
+
 export const usePlayStore = create<PlayState>((set, get) => {
   function current(): Position {
     const { positions } = get()
@@ -140,6 +163,7 @@ export const usePlayStore = create<PlayState>((set, get) => {
         lastScore: { cp: res.scoreCp, mate: res.scoreMate, engine: res.engine },
       })
       persistDraftPlay(config, draftGameId, draftTitle, draftCreatedAt, initialFen, nextMoves, nextPositions)
+      reportEnd(gameId, config, nextPos, nextMoves.length)
     } catch (err) {
       if (get().gameId !== gameId) return
       set({ thinking: false, engineError: err instanceof Error ? err.message : String(err) })
@@ -179,6 +203,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
         engineError: null,
       })
       persistDraftPlay(config, draftGameId, draftTitle, draftCreatedAt, initialFen, nextMoves, nextPositions)
+      reportStart(get().gameId, config, moves.length)
+      reportEnd(get().gameId, config, nextPos, nextMoves.length)
       void maybeRequestAI()
     },
     undo: () => {

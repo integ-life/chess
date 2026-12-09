@@ -5,7 +5,7 @@ import { START_FEN, fromFEN } from '../chess/fen'
 import { applyMove, gameStatus } from '../chess/movegen'
 import type { Color, Move, Position } from '../chess/types'
 import { opposite } from '../chess/types'
-import { trackEvent } from '../analytics'
+import { gameComplete, gameStart, trackEvent } from '../analytics'
 import type { LandingCopy, LandingKey } from './copy'
 import { botMove } from './bot'
 
@@ -38,6 +38,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
   const depth = useRef<1 | 2>(2)
   const humanMoves = useRef(0)
   const doneFor = useRef(-1)
+  const startedFor = useRef(-1)
 
   const current = game.positions[game.positions.length - 1]
   const result = resultKey(current, mode, game.human)
@@ -62,7 +63,12 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
     doneFor.current = game.id
     const res = result === 'p.resStalemate' || result === 'p.resKings' ? 'draw' : result === 'p.resLoss' ? 'loss' : 'win'
     trackEvent('done', { where: 'board', mode, res })
-  }, [result, game.id, mode])
+    // family dictionary: game_complete for a game whose game_start was sent; value = half-moves played
+    if (startedFor.current === game.id) {
+      if (mode === 'bot') gameComplete('vs_ai', res === 'loss' ? 'lose' : res, game.moves.length)
+      else gameComplete('two_player', undefined, game.moves.length)
+    }
+  }, [result, game.id, game.moves.length, mode])
 
   const start = (nextMode = mode, nextFlipped = flipped) => {
     depth.current = 2
@@ -74,6 +80,10 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
     if (!started.play) {
       started.play = true
       trackEvent('play_start', { where: 'board' })
+    }
+    if (startedFor.current !== game.id) {
+      startedFor.current = game.id
+      gameStart(mode === 'bot' ? 'vs_ai' : 'two_player')
     }
     humanMoves.current += 1
     if (humanMoves.current === 10 && !started.deep) {

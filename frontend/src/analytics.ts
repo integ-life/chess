@@ -1,3 +1,5 @@
+import { gtmEvent, gtmPage, internalVisit, startGtm, type GtmPage } from './gtm';
+
 const measurementId = 'G-KD083M4PHC';
 const GA_ROLLUP_ID = 'G-S3SWEL5RC8'; // shared integ.life all-sites rollup property
 const productionHost = 'chess.integ.life';
@@ -77,6 +79,8 @@ export function analyticsPath(hash: string, pathname = '/') {
 
 export function startAnalytics(win: AnalyticsWindow = window) {
   if (win.location.hostname !== productionHost || win.top !== win.self || win.integAnalyticsStarted) return;
+  // The owner's own devices (?internal=1 cookie, gtm.ts): no gtag, no container, no events at all.
+  if (internalVisit(win)) return;
   win.integAnalyticsStarted = true;
   win.dataLayer = win.dataLayer || [];
   // The Google tag consumes the standard gtag Arguments command format.
@@ -95,6 +99,7 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   gtag('config', measurementId, config);
   gtag('config', GA_ROLLUP_ID, config);
   let previous = '';
+  let first: GtmPage | null = null;
   const track = () => {
     const path = analyticsPath(win.location.hash, win.location.pathname);
     const routeKey = win.location.hash.split(/[?#]/).slice(1, 2)[0] || '/';
@@ -105,6 +110,9 @@ export function startAnalytics(win: AnalyticsWindow = window) {
     referrer = '';
     gtag('set', page);
     gtag('event', 'page_view', { send_to: [measurementId, GA_ROLLUP_ID], ...page });
+    // the family GTM container's universal events follow the current page (it never sends page_view itself)
+    if (first) gtmPage(page);
+    else first = page;
   };
   for (const method of ['pushState', 'replaceState'] as const) {
     const original = win.history[method];
@@ -120,4 +128,21 @@ export function startAnalytics(win: AnalyticsWindow = window) {
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
   win.document.head.append(script);
+  // The family GTM container and the universal events (gtm.ts, shared file), with the same sanitized page fields.
+  if (first) startGtm({ ga_id: measurementId, kind: 'game', ...(first as GtmPage) }, win);
+}
+
+// Family dictionary conversions (docs/261209-gtm-tracking-plan.md §2.2), forwarded by the GTM container.
+// Fixed ids only: never a FEN, a move, a puzzle position or a user id. Silent until startGtm ran (production only).
+export type GameItem = 'vs_ai' | 'two_player' | 'puzzle';
+export type GameResult = 'win' | 'lose' | 'draw';
+
+/** A real game or puzzle begins (the player's first move of it). */
+export function gameStart(item: GameItem) {
+  gtmEvent('game_start', { item });
+}
+
+/** A game or puzzle ends. result: the player's side (omitted when two people share the board); value: move count. */
+export function gameComplete(item: GameItem, result?: GameResult, value?: number) {
+  gtmEvent('game_complete', { item, result, value: value === undefined ? undefined : Math.max(0, Math.round(value)) });
 }
