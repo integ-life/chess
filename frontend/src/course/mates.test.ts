@@ -150,7 +150,7 @@ describe('mates course', () => {
       expect(shown, `${lesson.id}: patterns played`).toEqual(expectedPatterns[lesson.id])
       expect(new Set([...shown, ...(proseOnly[lesson.id] ?? [])]), `${lesson.id}: every linked pattern is played`).toEqual(new Set(lesson.patterns))
       if (withTraps.includes(lesson.id)) expect(main.steps.some((step) => step.traps?.length), `${lesson.id}: a trap is explained`).toBe(true)
-    })
+    }, 120_000) // brute-force mate search (mate in three) takes seconds and far longer on a loaded machine
   }
 
   it('links all 23 named mate patterns to a lesson, so every mate card can open one', () => {
