@@ -263,8 +263,25 @@ const offerMessages: Record<Locale, OfferMessages> = {
   ko: { offerDraw: '무승부 제안', drawOfferSent: '무승부를 제안했어요. 상대의 응답을 기다리는 중이에요.', drawOfferIncoming: '상대가 무승부를 제안했어요', acceptDraw: '무승부 수락', declineDraw: '거절', drawDeclined: '무승부가 거절됐어요. 다음 수를 둔 뒤 다시 제안할 수 있어요.', gameAborted: '대국이 취소됐어요', gameAbortedWhy: '백이 2분 안에 첫 수를 두지 않아 기록되지 않았어요' },
 }
 
+/** The end-of-game moment drawn on the canvas (epic moments design §3): titles and the line under the band. */
+export interface MomentMessages {
+  momentYouWin: string; momentStalemate: string; momentResigned: string; momentFlagFell: string
+  momentDraw: string; momentAgain: string; momentByAgreement: string; playAgain: string
+}
+
+const momentMessages: Record<Locale, MomentMessages> = {
+  'zh-CN': { momentYouWin: '你赢了', momentStalemate: '逼和', momentResigned: '认输', momentFlagFell: '超时', momentDraw: '和棋', momentAgain: '下得不错，再来一局？', momentByAgreement: '双方同意', playAgain: '再来一局' },
+  en: { momentYouWin: 'You win', momentStalemate: 'Stalemate', momentResigned: 'Resigned', momentFlagFell: 'Flag fell', momentDraw: 'Draw', momentAgain: 'Well played. Again?', momentByAgreement: 'By agreement', playAgain: 'Play again' },
+  es: { momentYouWin: 'Ganas', momentStalemate: 'Ahogado', momentResigned: 'Abandono', momentFlagFell: 'Sin tiempo', momentDraw: 'Tablas', momentAgain: 'Bien jugado. ¿Otra?', momentByAgreement: 'De mutuo acuerdo', playAgain: 'Jugar otra' },
+  fr: { momentYouWin: 'Victoire', momentStalemate: 'Pat', momentResigned: 'Abandon', momentFlagFell: 'Temps écoulé', momentDraw: 'Nulle', momentAgain: 'Bien joué. On rejoue ?', momentByAgreement: 'Par accord mutuel', playAgain: 'Rejouer' },
+  de: { momentYouWin: 'Gewonnen', momentStalemate: 'Patt', momentResigned: 'Aufgegeben', momentFlagFell: 'Zeit abgelaufen', momentDraw: 'Remis', momentAgain: 'Gut gespielt. Noch eine?', momentByAgreement: 'Vereinbart', playAgain: 'Noch eine Partie' },
+  id: { momentYouWin: 'Anda menang', momentStalemate: 'Pat', momentResigned: 'Menyerah', momentFlagFell: 'Waktu habis', momentDraw: 'Remis', momentAgain: 'Permainan bagus. Lagi?', momentByAgreement: 'Disepakati', playAgain: 'Main lagi' },
+  ja: { momentYouWin: 'あなたの勝ち', momentStalemate: 'ステイルメイト', momentResigned: '投了', momentFlagFell: '時間切れ', momentDraw: '引き分け', momentAgain: 'いい勝負でした。もう一局？', momentByAgreement: '合意', playAgain: 'もう一局' },
+  ko: { momentYouWin: '승리', momentStalemate: '스테일메이트', momentResigned: '기권', momentFlagFell: '시간 초과', momentDraw: '무승부', momentAgain: '잘 두셨어요. 한 판 더?', momentByAgreement: '합의', playAgain: '한 판 더' },
+}
+
 export const playMessages: Record<Locale, PlayText> =Object.fromEntries(
-  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l], ...offerMessages[l], ...resumeMessages[l] }]),
+  (Object.keys(baseMessages) as Locale[]).map((l) => [l, { ...baseMessages[l], ...endMessages[l], ...pageMessages[l], ...drawMessages[l], ...offerMessages[l], ...resumeMessages[l], ...momentMessages[l] }]),
 ) as Record<Locale, PlayText>
 
-export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages & OfferMessages & ResumeMessages
+export type PlayText = PlayMessages & EndMessages & PageMessages & DrawMessages & OfferMessages & ResumeMessages & MomentMessages

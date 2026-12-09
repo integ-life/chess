@@ -106,6 +106,15 @@ export default defineConfig({
               expiration: { maxEntries: 60, maxAgeSeconds: 365 * 24 * 60 * 60 },
             },
           },
+          {
+            // End-of-game voice lines (public/audio/moment, ?v=VOICE_REV): fetched lazily, then kept.
+            urlPattern: ({ url }) => url.pathname.includes('/audio/moment/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'chess-moment-voice',
+              expiration: { maxEntries: 40, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
         ],
       },
     }),

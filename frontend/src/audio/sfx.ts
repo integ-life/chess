@@ -1,15 +1,19 @@
-// Sound effects and haptics: one AudioContext, decoded buffers, one sound preference.
+// Sound effects, voice lines and haptics: one AudioContext, one sound preference, one mix.
 //
 // - unlock: the first pointer/key gesture anywhere creates/resumes the context and starts preloading
 //   (installAudioUnlock(), called once from main.tsx). Chrome on Android keeps the context suspended
 //   until a gesture, so nothing can play before that.
-// - play(name, { variant, delayMs }): schedules a decoded clip on the audio clock. `delayMs` is when the
+// - play(name, { variant, delayMs, group }): schedules a cue on the audio clock. `delayMs` is when the
 //   clip's *hit* should be heard (cue.leadMs is subtracted, so a capture's slap lands on the slide's landing).
-// - haptic(kind): short navigator.vibrate pulses, only with sound on and without prefers-reduced-motion.
-// - soundEnabled / setSoundEnabled / subscribeSound: the persisted on/off switch (default on).
-//
-// New cues (e.g. win/lose sequences, voice lines) register with registerCues() and play through the same path.
-import { CUES, SOUND_STORAGE_KEY, type CueDef } from './cues'
+// - Three kinds of cue share that path (registerCues): sample clips (move sounds), synthesised recipes
+//   (`synth`, the end-of-game moment, 0 KB of audio files) and lazily fetched voice lines (`lazy`, `bus: 'voice'`).
+// - Mix: sfx bus + voice bus → master (0.8) → limiter → speakers. The voice bus is one announcer: a line
+//   never starts before the previous one has ended + 80 ms, and while it speaks the sfx bus is ducked by 7 dB.
+// - stopGroup(group, fadeMs): fades out everything played with that group (tap-to-skip, rematch, leaving).
+// - haptic(kind | pattern): short navigator.vibrate pulses, only with sound on and without prefers-reduced-motion.
+// - soundEnabled / setSoundEnabled / subscribeSound: the persisted on/off switch (default on). Turning it off
+//   also silences whatever is still ringing.
+import { CUES, LEGACY_SOUND_KEYS, SOUND_STORAGE_KEY, type CueDef } from './cues'
 
 export type HapticKind = 'move' | 'capture' | 'check' | 'end'
 
@@ -20,10 +24,14 @@ export interface PlayOptions {
   delayMs?: number
   /** linear gain multiplier (default 1) */
   gain?: number
+  /** stopGroup(group) fades this sound out */
+  group?: string
 }
 
 export interface PlayHandle {
   cancel: () => void
+  /** audio-clock seconds when the sound ends (voice lines: used to queue the next one) */
+  endsAt?: number
 }
 
 interface Clip {
@@ -32,6 +40,9 @@ interface Clip {
   offset: number
 }
 
+/** (ctx, out, t0) => seconds. Oscillators and filtered noise only, so it also runs in an OfflineAudioContext. */
+export type SynthRecipe = (ctx: BaseAudioContext, out: AudioNode, t0: number) => number
+
 const HAPTICS: Record<HapticKind, number | number[]> = {
   move: 10,
   capture: 20,
@@ -39,12 +50,22 @@ const HAPTICS: Record<HapticKind, number | number[]> = {
   end: 30,
 }
 
+/** Voice ducks the sfx bus by 7 dB while it speaks */
+const DUCK_GAIN = 10 ** (-7 / 20)
+/** Gap between two voice lines */
+export const VOICE_GAP_S = 0.08
+
 const cues: Record<string, CueDef> = { ...CUES }
 const clips = new Map<string, Clip[]>()
 const lastVariant = new Map<string, number>()
 const listeners = new Set<() => void>()
+const lazyLoads = new Map<string, Promise<void>>()
+const groups = new Map<string, Set<{ amp: GainNode; stop: (at: number) => void }>>()
 let context: AudioContext | null = null
 let master: GainNode | null = null
+let sfxBus: GainNode | null = null
+let voiceBus: GainNode | null = null
+let voiceFreeAt = 0
 let loading: Promise<void> | null = null
 let installed = false
 
@@ -61,13 +82,22 @@ export function soundPreferenceOn(stored: string | null): boolean {
   return stored !== 'off'
 }
 
+/** Pure: the stored value, or (never set) 'off' when an older switch had been turned off. */
+export function storedSoundPreference(read: (key: string) => string | null): string | null {
+  const own = read(SOUND_STORAGE_KEY)
+  if (own !== null) return own
+  return LEGACY_SOUND_KEYS.some((key) => read(key) === 'off') ? 'off' : null
+}
+
 export function soundEnabled(): boolean {
-  return soundPreferenceOn(storage()?.getItem(SOUND_STORAGE_KEY) ?? null)
+  const s = storage()
+  return soundPreferenceOn(s ? storedSoundPreference((key) => s.getItem(key)) : null)
 }
 
 export function setSoundEnabled(on: boolean): void {
   storage()?.setItem(SOUND_STORAGE_KEY, on ? 'on' : 'off')
   if (on) unlockAudio()
+  else for (const group of [...groups.keys()]) stopGroup(group, 60)
   for (const listener of listeners) listener()
 }
 
@@ -76,11 +106,12 @@ export function subscribeSound(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Add or replace cues (the win/lose sequence and voice lines plug in here). */
+/** Add or replace cues (the win/lose moment, its synth recipes and voice lines plug in here). */
 export function registerCues(defs: Record<string, CueDef>): void {
   for (const [name, def] of Object.entries(defs)) {
     cues[name] = def
     clips.delete(name)
+    lazyLoads.delete(name)
   }
   // the next preloadAudio() decodes only what is missing
   loading = null
@@ -105,18 +136,40 @@ function ensureContext(): AudioContext | null {
   } catch {
     return null
   }
+  // master 0.8 into a limiter, so stacked hits (gong + stamp + voice) cannot clip
   master = context.createGain()
-  master.connect(context.destination)
+  master.gain.value = 0.8
+  let out: AudioNode = context.destination
+  if (typeof context.createDynamicsCompressor === 'function') {
+    const limiter = context.createDynamicsCompressor()
+    limiter.threshold.value = -8
+    limiter.knee.value = 0
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.003
+    limiter.release.value = 0.2
+    limiter.connect(context.destination)
+    out = limiter
+  }
+  master.connect(out)
+  sfxBus = context.createGain()
+  sfxBus.connect(master)
+  voiceBus = context.createGain()
+  voiceBus.connect(master)
   return context
 }
 
-/** Call from a user gesture: creates/resumes the context and starts decoding every cue. */
+/** Call from a user gesture: creates/resumes the context and starts decoding every eager cue. */
 export function unlockAudio(): void {
   if (!soundEnabled()) return
   const ctx = ensureContext()
   if (!ctx) return
   if (ctx.state !== 'running') void ctx.resume().catch(() => undefined)
   void preloadAudio()
+}
+
+/** True once a gesture has unlocked the context (the moment plays silently otherwise; it never prompts). */
+export function isUnlocked(): boolean {
+  return context !== null && context.state === 'running'
 }
 
 /** One document-level gesture listener (and a resume when the tab comes back). Idempotent. */
@@ -150,6 +203,11 @@ export function leadingSilence(samples: Float32Array, sampleRate: number, thresh
   return 0
 }
 
+/** Pure: when the next voice line may start (audio-clock seconds): not before `wanted`, not over the last line. */
+export function voiceStart(wanted: number, freeAt: number, gap = VOICE_GAP_S): number {
+  return freeAt > 0 ? Math.max(wanted, freeAt + gap) : wanted
+}
+
 function preferOgg(): boolean {
   if (typeof document === 'undefined') return false
   try {
@@ -166,10 +224,11 @@ async function decode(ctx: AudioContext, url: string): Promise<AudioBuffer> {
 }
 
 async function loadCue(ctx: AudioContext, name: string, def: CueDef, ogg: boolean): Promise<void> {
+  if (def.synth || clips.has(name)) return
   const decoded = await Promise.all(
     def.variants.map(async (variant) => {
       let buffer: AudioBuffer | null = null
-      if (ogg) buffer = await decode(ctx, variant.ogg).catch(() => null)
+      if (ogg && variant.ogg) buffer = await decode(ctx, variant.ogg).catch(() => null)
       buffer ??= await decode(ctx, variant.mp3).catch(() => null)
       return buffer ? { buffer, offset: leadingSilence(buffer.getChannelData(0), buffer.sampleRate) } : null
     }),
@@ -178,60 +237,155 @@ async function loadCue(ctx: AudioContext, name: string, def: CueDef, ogg: boolea
   if (ready.length > 0) clips.set(name, ready)
 }
 
-/** Fetch and decode every registered cue once (after the first gesture). */
+/** Fetch and decode every registered eager cue once (after the first gesture). Lazy cues wait for preload(). */
 export function preloadAudio(): Promise<void> {
   const ctx = ensureContext()
   if (!ctx) return Promise.resolve()
   if (!loading) {
     const ogg = preferOgg()
-    const missing = Object.entries(cues).filter(([name]) => !clips.has(name))
+    const missing = Object.entries(cues).filter(([name, def]) => !def.lazy && !def.synth && !clips.has(name))
     loading = Promise.all(missing.map(([name, def]) => loadCue(ctx, name, def, ogg))).then(() => undefined)
   }
   return loading
 }
 
-function schedule(name: string, clip: Clip, delayMs: number, gain: number): PlayHandle {
+/** Fetch and decode these cues (lazy voice lines), once each. Muted users fetch nothing. */
+export function preload(names: readonly string[]): Promise<void> {
+  if (!soundEnabled()) return Promise.resolve()
+  const ctx = ensureContext()
+  if (!ctx) return Promise.resolve()
+  const ogg = preferOgg()
+  return Promise.all(
+    names.map((name) => {
+      const def = cues[name]
+      if (!def || def.synth || clips.has(name)) return Promise.resolve()
+      let pending = lazyLoads.get(name)
+      if (!pending) {
+        pending = loadCue(ctx, name, def, ogg).catch(() => undefined)
+        lazyLoads.set(name, pending)
+      }
+      return pending
+    }),
+  ).then(() => undefined)
+}
+
+/** The cue can play right now (synth recipes always can; files once decoded). */
+export function isReady(name: string): boolean {
+  const def = cues[name]
+  return Boolean(def && (def.synth || clips.has(name)))
+}
+
+function track(group: string | undefined, amp: GainNode, stop: (at: number) => void): () => void {
+  if (!group) return () => undefined
+  let set = groups.get(group)
+  if (!set) {
+    set = new Set()
+    groups.set(group, set)
+  }
+  const entry = { amp, stop }
+  set.add(entry)
+  return () => set.delete(entry)
+}
+
+/** Fade out everything that was played with this group (and forget queued voice lines). */
+export function stopGroup(group: string, fadeMs = 140): void {
+  const set = groups.get(group)
+  groups.delete(group)
+  const ctx = context
+  if (!set || !ctx) return
+  const now = ctx.currentTime
+  const fade = Math.max(0.005, fadeMs / 1000)
+  for (const { amp, stop } of set) {
+    amp.gain.cancelScheduledValues(now)
+    amp.gain.setValueAtTime(amp.gain.value, now)
+    amp.gain.linearRampToValueAtTime(0, now + fade)
+    stop(now + fade + 0.02)
+  }
+  voiceFreeAt = 0
+  if (sfxBus) {
+    sfxBus.gain.cancelScheduledValues(now)
+    sfxBus.gain.setValueAtTime(1, now)
+  }
+}
+
+function duck(start: number, end: number): void {
+  if (!sfxBus) return
+  const g = sfxBus.gain
+  g.setTargetAtTime(DUCK_GAIN, start, 0.03 / 3)
+  g.setTargetAtTime(1, end, 0.12 / 3)
+}
+
+function schedule(name: string, clip: Clip | null, delayMs: number, gain: number, group: string | undefined): PlayHandle {
   const ctx = context!
   const def = cues[name]
-  const source = ctx.createBufferSource()
-  source.buffer = clip.buffer
   const amp = ctx.createGain()
   amp.gain.value = gain * (def?.gain ?? 1)
-  source.connect(amp)
-  amp.connect(master ?? ctx.destination)
-  const startIn = Math.max(0, (delayMs - (def?.leadMs ?? 0)) / 1000)
-  source.start(ctx.currentTime + startIn, clip.offset)
-  return {
-    cancel: () => {
+  const voice = def?.bus === 'voice'
+  amp.connect((voice ? voiceBus : sfxBus) ?? master ?? ctx.destination)
+  let start = ctx.currentTime + Math.max(0, (delayMs - (def?.leadMs ?? 0)) / 1000)
+  let stopAt: (at: number) => void
+  let endsAt: number
+  if (def?.synth) {
+    // synth recipes build their own node graph into `amp`; stopping = fade `amp` and drop it
+    endsAt = start + def.synth(ctx, amp, start)
+    stopAt = (at) => {
+      window.setTimeout(() => amp.disconnect(), Math.max(0, (at - ctx.currentTime) * 1000) + 30)
+    }
+  } else {
+    const source = ctx.createBufferSource()
+    source.buffer = clip!.buffer
+    source.connect(amp)
+    if (voice) start = voiceStart(start, voiceFreeAt)
+    const length = clip!.buffer.duration - clip!.offset
+    endsAt = start + length
+    if (voice) {
+      voiceFreeAt = endsAt
+      duck(start, endsAt)
+    }
+    source.start(start, clip!.offset)
+    stopAt = (at) => {
       try {
-        source.stop()
+        source.stop(at)
       } catch {
         // already stopped
       }
-      source.disconnect()
+    }
+  }
+  const untrack = track(group, amp, stopAt)
+  return {
+    endsAt,
+    cancel: () => {
+      untrack()
+      stopAt(ctx.currentTime)
+      if (voice && voiceFreeAt === endsAt) voiceFreeAt = 0
+      amp.disconnect()
     },
   }
 }
 
 /**
  * Play a cue. Returns null when sound is off, the context is not unlocked yet, or the cue is unknown.
- * If the clip is still decoding (first move right after the unlocking tap), it plays as soon as it is ready,
- * unless that is more than 150 ms late.
+ * If an eager clip is still decoding (first move right after the unlocking tap), it plays as soon as it is ready,
+ * unless that is more than 150 ms late. Lazy cues (voice lines) that are not decoded yet return null:
+ * the caller falls back (isReady/preload).
  */
 export function play(name: string, options: PlayOptions = {}): PlayHandle | null {
-  if (!soundEnabled() || !cues[name]) return null
+  const def = cues[name]
+  if (!soundEnabled() || !def) return null
   const ctx = context
   if (!ctx || ctx.state === 'closed') return null
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
   const delayMs = options.delayMs ?? 0
   const gain = options.gain ?? 1
+  if (def.synth) return schedule(name, null, delayMs, gain, options.group)
   const choose = (list: Clip[]) => {
     const index = options.variant !== undefined ? Math.min(Math.max(0, options.variant), list.length - 1) : pickVariant(list.length, lastVariant.get(name))
     lastVariant.set(name, index)
     return list[index]
   }
   const ready = clips.get(name)
-  if (ready) return schedule(name, choose(ready), delayMs, gain)
+  if (ready) return schedule(name, choose(ready), delayMs, gain, options.group)
+  if (def.lazy) return null
 
   let cancelled = false
   let handle: PlayHandle | null = null
@@ -240,7 +394,7 @@ export function play(name: string, options: PlayOptions = {}): PlayHandle | null
     const list = clips.get(name)
     const late = performance.now() - requested
     if (cancelled || !list || late - delayMs > 150) return
-    handle = schedule(name, choose(list), Math.max(0, delayMs - late), gain)
+    handle = schedule(name, choose(list), Math.max(0, delayMs - late), gain, options.group)
   })
   return {
     cancel: () => {
@@ -250,12 +404,12 @@ export function play(name: string, options: PlayOptions = {}): PlayHandle | null
   }
 }
 
-/** Short vibration for a move / capture / check / end. Off with sound off or prefers-reduced-motion. */
-export function haptic(kind: HapticKind): boolean {
+/** Short vibration: a named kind or an explicit pattern. Off with sound off or prefers-reduced-motion. */
+export function haptic(kind: HapticKind | number | number[]): boolean {
   if (!soundEnabled() || reducedMotion()) return false
   if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false
   try {
-    return navigator.vibrate(HAPTICS[kind])
+    return navigator.vibrate(typeof kind === 'string' ? HAPTICS[kind] : kind)
   } catch {
     return false
   }

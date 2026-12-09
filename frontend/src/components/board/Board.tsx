@@ -27,6 +27,8 @@ interface BoardProps {
   tippedKing?: { square: Square; animate: boolean } | null
   /** stalemate: grey dashed frame on the stalemated king */
   stillKing?: Square | null
+  /** the end-of-game moment draws this piece itself (the falling king): drawn with opacity 0 meanwhile */
+  hiddenSquare?: Square | null
 }
 
 const BOARD_LABEL: Record<Locale, string> = { 'zh-CN': '国际象棋棋盘', en: 'Chess board', es: 'Tablero de ajedrez', fr: 'Échiquier', de: 'Schachbrett', id: 'Papan catur', ja: 'チェス盤', ko: '체스판' }
@@ -55,7 +57,7 @@ function PieceText({ piece, x, y, className }: { piece: Piece; x: number; y: num
   )
 }
 
-export default function Board({ position, lastMove, moveColor, onMove, onIllegalMove, flipped, label, animateMoves, focus, focusAnimate, tippedKing, stillKing }: BoardProps) {
+export default function Board({ position, lastMove, moveColor, onMove, onIllegalMove, flipped, label, animateMoves, focus, focusAnimate, tippedKing, stillKing, hiddenSquare }: BoardProps) {
   const [selected, setSelected] = useState<Square | null>(null)
   // promotion picker: open for one position only, so a new position (or losing the move) closes it
   const [promo, setPromo] = useState<{ position: Position; choices: Move[] } | null>(null)
@@ -154,7 +156,7 @@ export default function Board({ position, lastMove, moveColor, onMove, onIllegal
       const dim = focus ? !focus.has(s) : false
       const dimClass = dim ? (focusAnimate ? 'pat-bystander pat-bystander--in' : 'pat-bystander') : ''
       const tipped = tippedKing?.square === s
-      const pieceClass = [dimClass, tipped ? (tippedKing!.animate ? 'board-king-tip board-king-tip--anim' : 'board-king-tip') : ''].filter(Boolean).join(' ')
+      const pieceClass = [dimClass, tipped ? (tippedKing!.animate ? 'board-king-tip board-king-tip--anim' : 'board-king-tip') : '', hiddenSquare === s ? 'board-piece-hidden' : ''].filter(Boolean).join(' ')
       const moving = slideOf.get(s)
       if (moving) {
         const a = squareXY(moving.from, flipped)

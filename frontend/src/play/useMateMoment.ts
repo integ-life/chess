@@ -1,21 +1,24 @@
-// Sequencer for the end-of-game moment (design.md §2.3, §3.1, §4.1).
-// One hook drives the overlay, the result card and the named-mate drawing. The overlay itself is pure
-// CSS with animation delays on one timeline; this hook only decides WHETHER to animate, WHERE the
-// timeline starts, and flips playing -> settled with one timeout.
+// Sequencer for the end-of-game moment (design.md §2.3, §3.1, §4.1; epic moments design §3.5).
+// One hook drives the canvas moment, the result card and the named-mate drawing. It decides WHETHER to
+// animate, WHERE the timeline starts (300 ms after the final move lands) and flips playing -> settled with
+// one timeout at the end of the scene.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameEnd } from '../chess/gameEnd'
+import { chessMomentKind, chessSceneDuration, MOMENT_DELAY_MS, SHORT_MS, type MomentView } from '../moment/chessTiming'
 
 export type MomentPhase = 'idle' | 'playing' | 'settled'
 export type MomentVariant = 'full' | 'short' | 'quiet'
 
-/** ms from T0 (final ply committed) at which the dim / veil starts; every later step keeps its offset from it */
-export const VEIL_AT = 700
-/** full checkmate: plate lifts at T0 + 2600 and is gone at 2900 */
-export const FULL_SETTLE = 2900
-/** review short version: no dim, plate lifts 1.2 s after it opened */
-export const SHORT_SETTLE = 2400
-/** quiet endings (stalemate, resign, timeout, draw): card at T0 + 700, circle drawn by T0 + 1400 */
-export const QUIET_SETTLE = 1500
+/** ms from T0 (final ply committed) at which the moment starts; every later step keeps its offset from it */
+export const VEIL_AT = MOMENT_DELAY_MS
+/** plain checkmate (winner, neutral and loser): settled at T0 + 3300; a named mate runs 450 ms longer */
+export const FULL_SETTLE = VEIL_AT + 3000
+/** review short version */
+export const SHORT_SETTLE = VEIL_AT + SHORT_MS
+/** smaller endings (stalemate, resign, timeout, draws), winner / neutral; the loser's is 300 ms shorter. From the moment start. */
+export const QUIET_SETTLE = 2200
+/** endings without a moment (aborted, unknown): the card rises at the start and the circle is drawn by +700 */
+const PLAIN_SETTLE = 1500
 
 export interface MomentPlan {
   phase: 'playing' | 'settled'
@@ -38,6 +41,10 @@ export interface PlanInput {
   mode: 'live' | 'review'
   /** review: the short version already played on this page visit */
   shortPlayed?: boolean
+  /** who is watching (scene length differs for the loser); default neutral */
+  view?: MomentView
+  /** a named mate matched (winner / neutral scenes run longer) */
+  named?: boolean
 }
 
 /**
@@ -47,7 +54,7 @@ export interface PlanInput {
  */
 export function planMoment(i: PlanInput): MomentPlan {
   const settled: MomentPlan = { phase: 'settled', variant: i.end.kind === 'checkmate' ? 'full' : 'quiet', baseDelay: 0, settleAfter: 0 }
-  if (i.reducedMotion || i.runningPly === null) return settled
+  if (i.runningPly === null) return settled
   const boardEnd = i.end.kind === 'checkmate' || i.end.kind === 'stalemate'
   // a board end follows the final move; a server end (resign, timeout, draw) arrives on the same ply
   const justHappened = boardEnd ? i.runningPly === i.end.finalPly - 1 : i.runningPly === i.end.finalPly || i.runningPly === i.end.finalPly - 1
@@ -58,8 +65,10 @@ export function planMoment(i: PlanInput): MomentPlan {
     return { phase: 'playing', variant: 'short', baseDelay, settleAfter: baseDelay + SHORT_SETTLE - VEIL_AT }
   }
   const baseDelay = Math.max(0, i.plyAt + VEIL_AT - i.now)
-  if (i.end.kind === 'checkmate') return { phase: 'playing', variant: 'full', baseDelay, settleAfter: baseDelay + FULL_SETTLE - VEIL_AT }
-  return { phase: 'playing', variant: 'quiet', baseDelay, settleAfter: baseDelay + QUIET_SETTLE }
+  const kind = chessMomentKind(i.end)
+  // reduced motion plays too: the finished picture fades in and out (1.9 s), with one soft sound and the voice
+  const length = kind ? chessSceneDuration(kind, i.view ?? 'neutral', Boolean(i.named), 'full', i.reducedMotion) : PLAIN_SETTLE
+  return { phase: 'playing', variant: i.end.kind === 'checkmate' ? 'full' : 'quiet', baseDelay, settleAfter: baseDelay + length }
 }
 
 export interface MateMoment {
@@ -74,6 +83,10 @@ export interface MateMoment {
   /** whether the current drawing animates (false = finished drawing at once) */
   patternAnimate: boolean
   replayPattern: () => void
+  /** performance.now() when the phase became playing (the canvas clock starts at startedAt + baseDelay) */
+  startedAt: number
+  /** prefers-reduced-motion: the canvas shows the still */
+  reduced: boolean
 }
 
 function prefersReducedMotion(): boolean {
@@ -92,8 +105,8 @@ export function useReducedMotion(): boolean {
   return reduced
 }
 
-interface State { key: string | null; phase: MomentPhase; variant: MomentVariant; baseDelay: number; patternRun: number; patternAnimate: boolean }
-const IDLE: State = { key: null, phase: 'idle', variant: 'full', baseDelay: 0, patternRun: 0, patternAnimate: false }
+interface State { key: string | null; phase: MomentPhase; variant: MomentVariant; baseDelay: number; patternRun: number; patternAnimate: boolean; startedAt: number }
+const IDLE: State = { key: null, phase: 'idle', variant: 'full', baseDelay: 0, patternRun: 0, patternAnimate: false, startedAt: 0 }
 
 /**
  * @param end    resolveGameEnd(...) for the position on the board (null while running / not at the final ply)
@@ -102,6 +115,7 @@ const IDLE: State = { key: null, phase: 'idle', variant: 'full', baseDelay: 0, p
  */
 export function useMateMoment(end: GameEnd | null, opts: { ply: number; mode?: 'live' | 'review'; hasPattern?: boolean }): MateMoment {
   const { ply, mode = 'live', hasPattern = false } = opts
+  const view = end?.viewer ?? 'neutral'
   const reduced = useReducedMotion()
   const [state, setState] = useState<State>(IDLE)
   const runningPly = useRef<number | null>(null)
@@ -130,20 +144,20 @@ export function useMateMoment(end: GameEnd | null, opts: { ply: number; mode?: '
       setState((s) => (s.key === null && s.phase === 'idle' ? s : IDLE))
       return
     }
-    const plan = planMoment({ end, runningPly: runningPly.current, plyAt: plyAt.current, now: performance.now(), reducedMotion: reduced, mode, shortPlayed: shortPlayed.current })
+    const plan = planMoment({ end, runningPly: runningPly.current, plyAt: plyAt.current, now: performance.now(), reducedMotion: reduced, mode, shortPlayed: shortPlayed.current, view, named: hasPattern && view !== 'loser' })
     if (plan.variant === 'short' && plan.phase === 'playing') shortPlayed.current = true
     const pattern = hasPattern && end.kind === 'checkmate'
     if (plan.phase === 'settled') {
-      setState({ key, phase: 'settled', variant: plan.variant, baseDelay: 0, patternRun: pattern ? 1 : 0, patternAnimate: false })
+      setState({ key, phase: 'settled', variant: plan.variant, baseDelay: 0, patternRun: pattern ? 1 : 0, patternAnimate: false, startedAt: 0 })
       return
     }
-    setState({ key, phase: 'playing', variant: plan.variant, baseDelay: plan.baseDelay, patternRun: 0, patternAnimate: false })
+    setState({ key, phase: 'playing', variant: plan.variant, baseDelay: plan.baseDelay, patternRun: 0, patternAnimate: false, startedAt: performance.now() })
     timer.current = window.setTimeout(() => {
       setState((s) => (s.key !== key || s.phase !== 'playing' ? s : { ...s, phase: 'settled', patternRun: pattern ? 1 : 0, patternAnimate: pattern }))
     }, plan.settleAfter)
     return () => window.clearTimeout(timer.current)
     // `end` is represented by `key`
-  }, [key, reduced, mode, hasPattern])
+  }, [key, reduced, mode, hasPattern, view])
 
   const skip = useCallback(() => {
     window.clearTimeout(timer.current)
@@ -156,5 +170,5 @@ export function useMateMoment(end: GameEnd | null, opts: { ply: number; mode?: '
 
   // a key change renders IDLE for one frame at most; never show a stale end
   const live = state.key === key ? state : IDLE
-  return { phase: live.phase, variant: live.variant, baseDelay: live.baseDelay, skip, patternRun: live.patternRun, patternAnimate: live.patternAnimate, replayPattern }
+  return { phase: live.phase, variant: live.variant, baseDelay: live.baseDelay, skip, patternRun: live.patternRun, patternAnimate: live.patternAnimate, replayPattern, startedAt: live.startedAt, reduced }
 }

@@ -1,14 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { moveToICCS } from '../chess/notation'
 import type { Move, Position } from '../chess/types'
-import { VEIL_AT } from '../play/useMateMoment'
+import { chessMomentKind } from '../moment/chessTiming'
 import { planMoveCues } from './moveFeedback'
 import { haptic, installAudioUnlock, play, type HapticKind, type PlayHandle } from './sfx'
 
-/** the CHECKMATE plate opens at T0 + VEIL_AT + 420 ms (.mate-plate); the end cue lands with it */
-export const MATE_PLATE_MS = VEIL_AT + 420
-/** quiet endings (stalemate, resign, timeout, draws): the result card comes in at T0 + VEIL_AT */
-export const QUIET_END_MS = VEIL_AT
+/** endings without an epic moment (aborted, unknown): the end cue plays with the result card */
+export const QUIET_END_MS = 250
 /** minimum gap between two move sounds */
 export const MIN_GAP_MS = 140
 
@@ -70,8 +68,9 @@ export function useGameSounds({
     if (continues) {
       for (const cue of planMoveCues(prev.keys, positions, moves, moveToICCS, !reducedMotion())) at(cue.delayMs, cue.cue, cue.haptic)
     }
-    if (end && continues && !prev.ended) {
-      at(reducedMotion() ? 250 : end.kind === 'checkmate' ? MATE_PLATE_MS : QUIET_END_MS, 'end', 'end')
+    // endings with an epic moment get their sound from the moment's own cue sheet (moment/chessScene.ts)
+    if (end && continues && !prev.ended && !chessMomentKind(end)) {
+      at(QUIET_END_MS, 'end', 'end')
     }
   }, [gameKey, positions, moves, live, end, enabled])
 

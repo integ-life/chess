@@ -40,7 +40,7 @@ export default function GameResultCard({ copy, view, phase, variant, baseDelay, 
           </svg>
         )}
       </div>
-      <h2 className="result-card__headline">{copy.headline}</h2>
+      <h2 className="result-card__headline" role="status">{copy.headline}</h2>
       {copy.sub ? <p className="result-card__sub">{copy.sub}</p> : <p className="result-card__sub" aria-hidden="true" />}
       {copy.quip && <p className="result-card__quip">{copy.quip}</p>}
       {pattern && (

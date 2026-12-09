@@ -3,16 +3,21 @@ export {
   audioDebugState,
   haptic,
   installAudioUnlock,
+  isReady,
+  isUnlocked,
   play,
+  preload,
   preloadAudio,
   registerCues,
   setSoundEnabled,
   soundEnabled,
+  stopGroup,
   subscribeSound,
   unlockAudio,
   type HapticKind,
   type PlayHandle,
   type PlayOptions,
+  type SynthRecipe,
 } from './sfx'
 export { CUES, type CueDef, type CueVariant } from './cues'
 export { useGameSounds } from './useGameSounds'

@@ -113,6 +113,7 @@ export function ViewerBoard({
               position={pos} lastMove={lastMove} moveColor={moveColor} onMove={onMove} flipped={flipped} animateMoves
               focus={endView.focus} focusAnimate={endView.moment.patternAnimate}
               stillKing={endView.end?.kind === 'stalemate' ? endView.king : null}
+              tippedKing={endView.tipped} hiddenSquare={endView.hidden}
             />
             <EndBoardOverlays view={endView} flipped={flipped} text={text} />
           </div>

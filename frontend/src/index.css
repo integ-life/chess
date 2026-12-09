@@ -2386,3 +2386,28 @@ span.opening-chip { cursor: default; }
   .board-ghost, .board-promo-from { opacity: 0; }
   .board-check-sq--hit, .board-check-sq--mate { opacity: .78; }
 }
+
+/* Epic end moment (moment/EpicMoment.tsx): the canvas draws the falling king, the Board hides its own meanwhile */
+.chess-piece.board-piece-hidden { opacity: 0; }
+/* the loser's floating "Play again" (only when the card's primary button is below the fold) */
+.epic-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  z-index: 71;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 13px 22px;
+  background: rgb(250 250 249 / 0.94);
+  color: #1c1917;
+  font: 600 15px/1 inherit;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* the moment shows a still; the card is there from the start */
+  .result-card.is-playing, .result-card.is-playing .result-card__score path { animation: none; }
+}

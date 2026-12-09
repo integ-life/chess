@@ -169,6 +169,7 @@ export default function GuestPlay({ copy, boardEl, liveEl, modesEl }: Props) {
             focus={endView.focus}
             focusAnimate={endView.moment.patternAnimate}
             stillKing={end?.kind === 'stalemate' ? endView.king : null}
+            tippedKing={endView.tipped} hiddenSquare={endView.hidden}
           />
           <EndBoardOverlays view={endView} flipped={flipped} text={endText} />
         </div>,

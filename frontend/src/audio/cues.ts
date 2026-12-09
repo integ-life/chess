@@ -3,7 +3,8 @@
 // leadMs: distance from the clip start to the hit; play() starts that much earlier so the hit lands on the slide's landing.
 
 export interface CueVariant {
-  ogg: string
+  /** optional: voice lines ship as mp3 only */
+  ogg?: string
   mp3: string
 }
 
@@ -11,9 +12,17 @@ export interface CueDef {
   variants: CueVariant[]
   leadMs?: number
   gain?: number
+  /** not decoded on unlock; fetched with preload([name]) when needed (voice lines) */
+  lazy?: boolean
+  /** synthesised at play time instead of a file: (ctx, out, t0) => seconds */
+  synth?: (ctx: BaseAudioContext, out: AudioNode, t0: number) => number
+  /** 'voice': the announcer bus (one line at a time, ducks the sfx bus). Default 'sfx'. */
+  bus?: 'sfx' | 'voice'
 }
 
 export const SOUND_STORAGE_KEY = 'chess.sound'
+/** Older switches that should keep a user muted (none on this site). */
+export const LEGACY_SOUND_KEYS: string[] = []
 
 // ?no-inline: keep every clip a separate hashed file instead of a base64 string inside the JS bundle
 const files = import.meta.glob<string>('./clips/*.{ogg,mp3}', { query: '?no-inline', import: 'default', eager: true })
