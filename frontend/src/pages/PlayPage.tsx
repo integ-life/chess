@@ -25,6 +25,7 @@ import MoveList from '../components/MoveList'
 import GameStage from '../components/GameStage'
 import { useGameSounds } from '../audio'
 import BlunderWarning, { BlunderWarningSetting } from '../components/BlunderWarning'
+import { blunderWarningActive } from '../play/blunderTrigger'
 import { useGameEndView } from '../play/useGameEndView'
 import OpeningChip from '../components/OpeningChip'
 import { bookAlternatives, openingChipState } from '../opening/chipState'
@@ -1162,7 +1163,7 @@ export default function PlayPage() {
               },
             }}
           />
-          <BlunderWarning active={!onlineMatch && !preview} gameKey={`local-${localGameId}`} positions={positions} moves={moves} humans={config.mode === 'ai' ? [config.playerColor] : ['r', 'b']} onUndo={takeBack} />
+          <BlunderWarning active={blunderWarningActive({ online: !!onlineMatch, preview, gameOver })}gameKey={`local-${localGameId}`} positions={positions} moves={moves} humans={config.mode === 'ai' ? [config.playerColor] : ['r', 'b']} onUndo={takeBack} />
         </div>
 
         <div className="flex w-full flex-col gap-4 lg:w-72">

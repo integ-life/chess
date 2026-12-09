@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldCheckMove } from './blunderTrigger'
+import { blunderWarningActive, shouldCheckMove } from './blunderTrigger'
 import { blunderCopy } from './blunderCopy'
 import { readBlunderWarningEnabled } from '../stores/blunderWarningStore'
 import { moveFromICCS } from '../chess/notation'
@@ -30,5 +30,18 @@ describe('blunder warning copy and setting', () => {
   it('is on by default and remembers "off"', () => {
     expect(readBlunderWarningEnabled(null)).toBe(true)
     expect(readBlunderWarningEnabled({ getItem: () => 'off' })).toBe(false)
+  })
+})
+
+describe('when the blunder warning bar may show', () => {
+  it('only during a local game that is still going', () => {
+    expect(blunderWarningActive({ online: false, preview: false, gameOver: false })).toBe(true)
+  })
+  it('hides as soon as the game ends (never over the loss scene or the result card)', () => {
+    expect(blunderWarningActive({ online: false, preview: false, gameOver: true })).toBe(false)
+  })
+  it('never in online / rated games or the setup preview', () => {
+    expect(blunderWarningActive({ online: true, preview: false, gameOver: false })).toBe(false)
+    expect(blunderWarningActive({ online: false, preview: true, gameOver: false })).toBe(false)
   })
 })
