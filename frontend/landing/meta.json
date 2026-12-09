@@ -1,12 +1,12 @@
 {
   "home": {
     "title": "Mate in 1 Chess Puzzles, Free, No Sign-Up | Integ Chess",
-    "description": "Solve five mate-in-one chess puzzles right on the page, then play a full game against an easy bot or with a friend on one screen. Free, no account, no download.",
+    "description": "Solve five mate-in-one chess puzzles right on the page, then play a full game against Stockfish in your browser or with a friend on one screen. Free, no account, no download.",
     "url": "https://chess.integ.life/"
   },
   "play": {
     "title": "Two Player Chess on One Screen, No Sign-Up | Integ Chess",
-    "description": "Play chess in your browser right now: pass and play with a friend on one device, or try the easy bot. No account, no download. Sign in for Stockfish and online games.",
+    "description": "Play chess in your browser right now: pass and play with a friend on one device, or play Stockfish at a beginner level. No account, no download. Sign in for all ten levels and online games.",
     "url": "https://chess.integ.life/play/"
   },
   "notfound": {
