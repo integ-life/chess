@@ -1,6 +1,6 @@
 import { FamilyBar } from "@integ-life/ui";
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { initSync, syncNow, useSyncStore } from './offline/syncQueue'
 import { loadCurrentUser, logout, useAuthStore } from './auth'
 import GuestView from './landing/GuestView'
@@ -50,6 +50,7 @@ function BoardThemePicker() {
 
 export default function App() {
   const { t, locale } = useI18n()
+  const navigate = useNavigate()
   const theme = useBoardThemeStore((state) => state.theme)
   const { online, syncing } = useSyncStore()
   const { ready, user, token } = useAuthStore()
@@ -131,7 +132,7 @@ export default function App() {
   return (
     <div className={`app-shell app-shell--${theme} min-h-screen`}>
       <div className="shared-chess-header">
-      <FamilyBar product="chess" name="Chess" homeHref="#/" locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} account={{name:user.username, signOutLabel:t('logout'), onSignOut:() => void logout()}} />
+      <FamilyBar product="chess" name="Chess" homeHref="/#/" onHome={() => navigate('/')} locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} account={{name:user.username, signOutLabel:t('logout'), onSignOut:() => void logout()}} />
       <header className="app-header border-b border-amber-200 bg-amber-100">
         <div className="app-header__row mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
           <nav className="app-nav flex gap-1">

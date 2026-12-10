@@ -15,8 +15,10 @@ describe('shared family header', () => {
   it('keeps product switching and board appearance available before sign-in', () => {
     auth.user = null
     const html = renderShell()
-    // @integ-life/ui 0.6.4 (integ-ui 044ee75) still exports uiVersion '0.6.0' in index.jsx; 0.6.1-0.6.4 only removed registry entries.
-    expect(html).toContain('data-ui-version="0.6.0"')
+    // @integ-life/ui 0.6.5 (integ-ui c9fd4f8): the logo button opens the switcher, the wordmark is a link to the home page.
+    expect(html).toContain('data-ui-version="0.6.5"')
+    expect(html).toMatch(/<button[^>]*class="il-control il-switch"/)
+    expect(html).toContain('<a class="il-wordmark" href="/">Chess</a>')
     expect(html).toContain('https://snake.integ.life/')
     expect(html).not.toContain('things.integ.life')
     expect(html).not.toContain('context.integ.life')
@@ -39,6 +41,7 @@ describe('shared family header', () => {
     expect(html).toContain('href="/course"')
     expect(html).toContain('href="/play"')
     expect(html).toContain('Shell test')
+    expect(html).toContain('<a class="il-wordmark" href="/#/">Chess</a>')
     expect(html.match(/data-ui-version=/g)).toHaveLength(1)
     auth.user = null
   })
