@@ -17,7 +17,9 @@ describe('shared family header', () => {
     const html = renderShell()
     // @integ-life/ui 0.8.0 (integ-ui 57a3193): one shell; the logo + chevron opens the switcher, the wordmark is a link to the home page;
     // signed out the bar holds language, board theme and Sign in.
-    expect(html).toContain('data-ui-version="0.8.0"')
+    expect(html).toContain('data-ui-version="0.8.1"')
+    // 0.8.1: the switcher lists every public Integ.Life product, e.g. Knowledge Graph and the Toys entry.
+    expect(html).toContain('https://knowledge.integ.life/')
     expect(html).toMatch(/<button[^>]*class="il-control il-switch il-switch--chevron"/)
     expect(html).toContain('class="il-control il-signin"')
     expect(html).toContain('<a class="il-wordmark" href="/">Chess</a>')
