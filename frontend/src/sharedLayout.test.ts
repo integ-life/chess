@@ -15,8 +15,8 @@ describe('shared family header', () => {
   it('keeps product switching and board appearance available before sign-in', () => {
     auth.user = null
     const html = renderShell()
-    // @integ-life/ui 0.6.5 (integ-ui c9fd4f8): the logo button opens the switcher, the wordmark is a link to the home page.
-    expect(html).toContain('data-ui-version="0.6.5"')
+    // @integ-life/ui 0.7.0 (integ-ui 609fe7e): 48px bar on phones; the logo button opens the switcher, the wordmark is a link to the home page.
+    expect(html).toContain('data-ui-version="0.7.0"')
     expect(html).toMatch(/<button[^>]*class="il-control il-switch"/)
     expect(html).toContain('<a class="il-wordmark" href="/">Chess</a>')
     expect(html).toContain('https://snake.integ.life/')

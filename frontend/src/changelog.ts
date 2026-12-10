@@ -22,6 +22,7 @@ export const appBuild = {
 }
 
 export const changelog: ChangelogEntry[] = [
+  { version: "2026.12.10-familybar-070", date: "2026-12-10", title: "Family navigation", changes: ["On phones the top bar is now 48px tall, leaving more room for the board."], zh: { title: "产品导航", changes: ["手机上顶栏缩到 48px，给棋盘留出更多空间。"] } },
   { version: "2026.12.10-wordmark-065", date: "2026-12-10", title: "Family navigation", changes: ["The logo at the top left opens the product switcher; the \"Chess\" name next to it takes you to the Chess home page."], zh: { title: "产品导航", changes: ["左上角的图标打开产品切换器；旁边的 “Chess” 名称回到 Chess 首页。"] } },
   { version: "2026.12.10-things-064", date: "2026-12-10", title: "Family navigation", changes: ["Remove the paused Things app from the shared product switcher (now 9 products)."], zh: { title: "产品导航", changes: ["共享产品切换器移除已暂停的 Things（现为 9 个产品）。"] } },
   { version: "2026.12.10-family-063", date: "2026-12-10", title: "Family navigation", changes: ["Remove the paused Family Daily app and the retired Investment page from the shared product switcher (now 10 products)."], zh: { title: "产品导航", changes: ["共享产品切换器移除已暂停的 Family Daily 和已下线的 Investment 页面（现为 10 个产品）。"] } },

@@ -2102,7 +2102,7 @@ html[data-board-theme='starlight'] {
   --pub-link: #fcd34d; --pub-right: #86efac; --pub-wrong: #fda4af;
 }
 html:not(.has-session):not(.no-public) body { background: var(--pub-bg); }
-html:not(.has-session):not(.no-public) #root:empty { min-height: 57px; }
+html:not(.has-session):not(.no-public) #root:empty { min-height: var(--integ-familybar-height, 57px); }
 .has-session #public, .no-public #public { display: none; }
 .app-shell--guest { min-height: 0; background: transparent; }
 .i18n-pending #public :is([data-i18n], .pub-live, .pub-modes) { visibility: hidden; }
