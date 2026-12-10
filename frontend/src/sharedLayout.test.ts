@@ -15,9 +15,10 @@ describe('shared family header', () => {
   it('keeps product switching and board appearance available before sign-in', () => {
     auth.user = null
     const html = renderShell()
-    // @integ-life/ui 0.6.3 (integ-ui c441046) still exports uiVersion '0.6.0' in index.jsx; 0.6.1-0.6.3 only removed registry entries.
+    // @integ-life/ui 0.6.4 (integ-ui 044ee75) still exports uiVersion '0.6.0' in index.jsx; 0.6.1-0.6.4 only removed registry entries.
     expect(html).toContain('data-ui-version="0.6.0"')
-    expect(html).toContain('https://things.integ.life/')
+    expect(html).toContain('https://snake.integ.life/')
+    expect(html).not.toContain('things.integ.life')
     expect(html).not.toContain('context.integ.life')
     expect(html).not.toContain('family.integ.life')
     expect(html).toContain('board-theme-picker__select')
