@@ -17,7 +17,7 @@ describe('shared family header', () => {
     const html = renderShell()
     // @integ-life/ui 0.8.0 (integ-ui 57a3193): one shell; the logo + chevron opens the switcher, the wordmark is a link to the home page;
     // signed out the bar holds language, board theme and Sign in.
-    expect(html).toContain('data-ui-version="0.8.2"')
+    expect(html).toContain('data-ui-version="0.8.3"')
     // 0.8.2: Integ Lab is no longer shown in the switcher.
     expect(html).not.toContain('Integ Lab')
     // 0.8.1: the switcher lists every public Integ.Life product, e.g. Knowledge Graph and the Toys entry.
