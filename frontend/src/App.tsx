@@ -8,7 +8,9 @@ import { latestChangelog } from './changelog'
 import { changelogText } from './changelogView'
 import { BOARD_THEMES, useBoardThemeStore } from './stores/boardThemeStore'
 import type { BoardTheme } from './stores/boardThemeStore'
-import { LanguagePicker, useI18n } from './i18n'
+import { languages, useI18n } from './i18n'
+import type { Locale } from './i18n'
+import { startUnifiedLogin } from './auth'
 import { boardThemeTranslations } from './boardThemeTranslations'
 import ActiveGameBanner from './play/ActiveGameBanner'
 import { installLocalGamePersistence } from './play/useActiveGame'
@@ -23,34 +25,22 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-amber-700 text-white' : 'text-amber-900 hover:bg-amber-200'
   }`
 
-function BoardThemePicker() {
-  const { locale, t } = useI18n()
+// @integ-life/ui 0.8.0 shell: language and the board theme (this app's "appearance") are declarative;
+// signed out they sit in the bar, signed in they move into the avatar menu.
+function useShellChrome() {
+  const { locale, setLocale } = useI18n()
   const theme = useBoardThemeStore((state) => state.theme)
   const setTheme = useBoardThemeStore((state) => state.setTheme)
-  const current = BOARD_THEMES.find((item) => item.id === theme) ?? BOARD_THEMES[0]
-
-  return (
-    <label className="board-theme-picker" title={boardThemeTranslations[locale][current.id].description}>
-      <span className="board-theme-picker__label">{t('theme')}</span>
-      <select
-        aria-label={t('themeAria')}
-        className="board-theme-picker__select"
-        onChange={(event) => setTheme(event.target.value as BoardTheme)}
-        value={theme}
-      >
-        {BOARD_THEMES.map((item) => (
-          <option key={item.id} value={item.id} title={boardThemeTranslations[locale][item.id].description}>
-            {boardThemeTranslations[locale][item.id].name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
+  return {
+    language: { value: locale, options: languages.map((item) => ({ value: item.code, label: item.name })), onChange: (value: string) => setLocale(value as Locale) },
+    appearance: { value: theme, options: BOARD_THEMES.map((item) => ({ value: item.id, label: boardThemeTranslations[locale][item.id].name })), onChange: (value: string) => setTheme(value as BoardTheme) },
+  }
 }
 
 export default function App() {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
+  const shell = useShellChrome()
   const theme = useBoardThemeStore((state) => state.theme)
   const { online, syncing } = useSyncStore()
   const { ready, user, token } = useAuthStore()
@@ -123,7 +113,7 @@ export default function App() {
     // React adds only the family bar here and mounts the live boards into that page.
     return (
       <div className={`app-shell app-shell--${theme} app-shell--guest`}>
-        <FamilyBar product="chess" name="Chess" homeHref="/" locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} />
+        <FamilyBar product="chess" name="Chess" homeHref="/" locale={locale} {...shell} signIn={{ onClick: () => startUnifiedLogin(locale) }} />
         <GuestView />
       </div>
     )
@@ -132,7 +122,7 @@ export default function App() {
   return (
     <div className={`app-shell app-shell--${theme} min-h-screen`}>
       <div className="shared-chess-header">
-      <FamilyBar product="chess" name="Chess" homeHref="/#/" onHome={() => navigate('/')} locale={locale} languageControl={<LanguagePicker />} appearanceControl={<BoardThemePicker />} account={{name:user.username, signOutLabel:t('logout'), onSignOut:() => void logout()}} />
+      <FamilyBar product="chess" name="Chess" homeHref="/#/" onHome={() => navigate('/')} locale={locale} {...shell} account={{ name: user.username, items: [{ id: 'updates', label: t('updates'), href: '#/changelog' }], signOutLabel: t('logout'), onSignOut: () => void logout() }} />
       <header className="app-header border-b border-amber-200 bg-amber-100">
         <div className="app-header__row mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
           <nav className="app-nav flex gap-1">

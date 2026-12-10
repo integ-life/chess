@@ -16,14 +16,14 @@
   },
   "dependencies": {
     "@integ-life/metrics-web": "github:integ-life/integ-metrics#2890231",
+    "@integ-life/ui": "file:vendor/integ-life-ui-0.8.0.tgz",
     "@tailwindcss/vite": "^4.3.2",
     "idb": "^8.0.3",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
     "tailwindcss": "^4.3.2",
-    "zustand": "^5.0.14",
-    "@integ-life/ui": "file:vendor/integ-life-ui-0.7.0.tgz"
+    "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
